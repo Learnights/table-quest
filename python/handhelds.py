@@ -65,8 +65,6 @@ class Controller:
 class Hub:
     def __init__(self, port: str | None = None, log=print):
         self.log = log
-        self.port = port or self.find_port()
-        self.ser = serial.Serial(self.port, 115200, timeout=0.2)
         self.controllers: dict[str, Controller] = {}
         self._lock = threading.Condition()
         self._seq_reply: list[tuple[str, int]] = []
@@ -74,25 +72,61 @@ class Hub:
         self._shown: set[tuple[str, int]] = set()
         self.hub_version = None
         self._stop = False
+        candidates = [port] if port else self.candidate_ports()
+        if not candidates:
+            raise RuntimeError("No USB serial ports found. Is the hub plugged in?")
+        tried = []
+        for p in candidates:
+            why = self._try_port(p)
+            if why is None:
+                break
+            tried.append(f"{p}: {why}")
+        else:
+            raise RuntimeError("No Table Quest hub answered.\n  " + "\n  ".join(tried) +
+                               "\nIs TQ_Hub flashed on it, and is the Arduino Serial Monitor closed?")
+        self.port = p
         self._reader = threading.Thread(target=self._read_loop, daemon=True)
         self._reader.start()
-        self._send("HELLO")
-        t0 = time.time()
-        while self.hub_version is None and time.time() - t0 < 3:
-            time.sleep(0.05)
-        if self.hub_version is None:
-            raise RuntimeError(f"No answer from a Table Quest hub on {self.port}")
+        self._send("HELLO")  # get the controller list
         self.log(f"Hub on {self.port}, firmware {self.hub_version}")
+
+    def _try_port(self, port: str):
+        """Open a port and ask HELLO a few times. None if a hub answered, else why not."""
+        try:
+            ser = serial.Serial(port, 115200, timeout=0.2)
+        except (serial.SerialException, OSError) as e:
+            return "busy" if "busy" in str(e).lower() else str(e)
+        seen = []
+        end = time.time() + 5
+        last = 0.0
+        buf = b""
+        while time.time() < end:
+            if time.time() - last > 0.7:  # the hub may still be starting up
+                ser.write(b"HELLO\n")
+                last = time.time()
+            buf += ser.read(256)
+            while b"\n" in buf:
+                raw, buf = buf.split(b"\n", 1)
+                line = raw.decode("ascii", "ignore").strip()
+                if line:
+                    seen.append(line)
+                if line.startswith("@HUB"):
+                    self.ser = ser
+                    self.hub_version = line.split("\t")[1] if "\t" in line else "?"
+                    return None
+        ser.close()
+        if seen:
+            return "answered, but not as a Table Quest hub (first line: %r)" % seen[0][:60]
+        return "no answer"
 
     # ------------------------------------------------------------ connection
     @staticmethod
-    def find_port() -> str:
+    def candidate_ports() -> list[str]:
+        """Espressif USB devices first (the hub and the XIAOs), then any other USB serial."""
         ports = list(serial.tools.list_ports.comports())
-        for p in ports:  # Espressif native USB
-            if p.vid == 0x303A:
-                return p.device
-        names = ", ".join(p.device for p in ports) or "none"
-        raise RuntimeError(f"Hub not found. Ports: {names}. Pass port='COM5' (for example).")
+        esp = [p.device for p in ports if p.vid == 0x303A]
+        other = [p.device for p in ports if p.vid and p.vid != 0x303A]
+        return esp + other
 
     def close(self):
         self._stop = True
