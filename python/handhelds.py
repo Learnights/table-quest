@@ -198,6 +198,11 @@ class Hub:
         r = self._resp.get((getattr(mac, "mac", mac), seq))
         return None if r is None else r[0]
 
+    def answer_at(self, mac, seq):
+        """Hub clock (ms) when the answer to a screen arrived, or None."""
+        r = self._resp.get((getattr(mac, "mac", mac), seq))
+        return None if r is None else r[1]
+
     def wait_answer(self, mac, seq, timeout=None):
         mac = getattr(mac, "mac", mac)
         with self._lock:

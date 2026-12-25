@@ -67,3 +67,38 @@ Screen limits: title 17 characters, about 21 characters per text line, up to
 See the top of `firmware/TQ_Hub/tq_protocol.h` (radio) and `TQ_Hub.ino` (USB).
 Every message carries the full current state and the hub repeats each screen
 until the handheld confirms it, so lost packets don't matter.
+
+## Playing the game (stage 1)
+
+```
+cd python
+pip3 install -r requirements.txt
+python3 game.py              # hub plugged in, controllers switched on
+python3 game.py --sim 4      # no hardware: 4 pretend players
+python3 game.py --voice      # read the story aloud (Mac: built-in voice)
+```
+
+Put the window on the TV. **F** fullscreen, **Space** skip narration, **Enter** start the
+game / close a vote early, **Esc** quit.
+
+**Host console (Tab):** type a player's question and press Enter. Commands:
+
+| Command | What it does |
+|---|---|
+| `/say text` | the DM says something (shown on the TV, read aloud with --voice) |
+| `/add text` | adds a new choice to the vote on everyone's controller (18 characters) |
+| `/go place` | jump the story to a scene or place (`/go caves`) |
+| `/continue` | after the party picks a choice you added: carry on with the same scene |
+| `/note text` | secret note for the DM (used by Claude in stage 2) |
+| `/heal NAME 3`, `/hurt all 2` | fix things by hand |
+| Enter on an empty line | close the vote now |
+
+Every vote on the controllers ends with **"? Ask"**. Picking it puts "NAME has a question!"
+on the TV; the player can still vote afterwards.
+
+**Writing an adventure:** copy `adventures/goblin_king.yaml`. The comments at the top list
+every action. The program checks the file when it loads and tells you about typos.
+The map is drawn from the places in your scenes; `map:` positions are optional.
+
+Tests: `python3 tests/sim_game_test.py` plays the whole adventure 6 times with pretend
+players, plus once with a pretend host using the console.

@@ -1,0 +1,251 @@
+# ============================================================================
+# TABLE QUEST adventure file (stage 1: scripted, no Claude needed)
+#
+# A scene happens at a PLACE on the map. It shows its text, then either the
+# party votes on CHOICES, or its THEN actions run straight away.
+# Choice labels show on the controllers: keep them to 18 characters.
+#
+# Actions (run in order):
+#   say: text                      narrate
+#   check: {stat, dc, who}         stat: strong | sneaky | clever | kind
+#     who: all (everyone rolls, half must pass) | volunteer (first to buzz) | best
+#     pass: [actions]   fail: [actions]
+#   fight: monster_key             win: [actions]   lose: [actions]
+#   give: item_key   (to: all | random | volunteer)
+#   heal: 3          hurt: 2       (whole party)
+#   goto: scene_key  end: text     (end = the party wins, game over)
+# ============================================================================
+title: The Goblin King's Birthday Party
+subtitle: A silly adventure for brave little heroes
+tone: Silly, never scary. Ages 7 to 15. Nobody gets hurt badly.
+
+intro: >
+  Grandma's famous Triple Berry Pie has been stolen from her windowsill!
+  A trail of crumbs and tiny muddy footprints leads into the Mushroom Forest.
+  Everyone knows what lives there... GOBLINS.
+  Grab your gear, heroes. That pie won't rescue itself.
+
+start: forest_edge
+
+map:                   # optional: x, y from 0 to 100. Leave out to auto-place.
+  Grandma's Cottage: [8, 80]
+  Mushroom Forest: [25, 55]
+  Troll Bridge: [45, 70]
+  Glowcap Caves: [62, 35]
+  Goblin Hall: [88, 20]
+
+monsters:
+  troll:
+    name: Grumpy Troll
+    hp: 14
+    dc: 10
+    hits: 2
+    taunt: "NOBODY crosses without paying the troll toll!"
+    weak_to: kind
+  spider:
+    name: Giant Glitter Spider
+    hp: 12
+    dc: 11
+    hits: 2
+    taunt: "Ssssso many sssshiny snacks..."
+  goblins:
+    name: Goblin Party Guards
+    hp: 16
+    dc: 11
+    hits: 2
+    taunt: "No pie for YOU! Pie is for the KING!"
+
+items:
+  honey: {name: Sticky Honey, effect: heal, amount: 4}
+  spoon: {name: Giant Spoon, effect: attack, amount: 2}
+  map:   {name: Goblin Map, effect: check, amount: 1}
+
+scenes:
+  forest_edge:
+    place: Mushroom Forest
+    title: Into the Mushroom Forest
+    text: >
+      Giant mushrooms tower over you like umbrellas. The crumb trail splits in two.
+      One path is wide and muddy, covered in big goblin footprints. The other is
+      narrow and twisty, and something sparkly glints far down it.
+    choices:
+      - label: Muddy path
+        then:
+          - say: "You squelch down the muddy path. It leads straight to a rickety bridge..."
+          - goto: bridge
+      - label: Sparkly path
+        then:
+          - say: "You follow the sparkle. It's a jar of honey, dropped by a goblin in a hurry!"
+          - give: honey
+            to: random
+          - say: "The twisty path ends at a rickety bridge..."
+          - goto: bridge
+      - label: Look for clues
+        then:
+          - check: {stat: clever, dc: 10, who: best}
+            pass:
+              - say: "Pie crumbs AND frosting! The goblins are planning a PARTY. You find a goblin map someone dropped."
+              - give: map
+                to: all
+            fail:
+              - say: "You find... a very interesting rock. It is not a clue."
+          - goto: bridge
+
+  bridge:
+    place: Troll Bridge
+    title: The Troll Bridge
+    text: >
+      A creaky wooden bridge crosses a bubbling purple river. Underneath, a huge
+      troll is knitting a scarf. He looks up and frowns. "TOLL!" he booms.
+      "Three shiny things or a really good joke!"
+    choices:
+      - label: Tell a joke
+        then:
+          - check: {stat: kind, dc: 11, who: volunteer}
+            pass:
+              - say: "The troll laughs so hard he drops his knitting. 'Best joke in YEARS! Go on through!'"
+              - goto: caves
+            fail:
+              - say: "The troll does not get the joke. He gets... GRUMPIER."
+              - fight: troll
+                win:
+                  - say: "The troll sits down with a huff. 'Fine. FINE. Go.' He goes back to knitting."
+                  - goto: caves
+                lose:
+                  - say: "The troll dumps you all in the purple river. You climb out, soggy, on the far side."
+                  - goto: caves
+      - label: Sneak under
+        then:
+          - check: {stat: sneaky, dc: 12, who: all}
+            pass:
+              - say: "You tiptoe across the beams under the bridge. The troll never even looks up."
+              - goto: caves
+            fail:
+              - say: "SPLASH! Somebody slips into the river. The troll is VERY annoyed."
+              - hurt: 1
+              - fight: troll
+                win:
+                  - goto: caves
+                lose:
+                  - goto: caves
+      - label: Fight the troll
+        then:
+          - fight: troll
+            win:
+              - say: "The troll gives up and hands you a giant wooden spoon. 'Take it. I only use it for soup.'"
+              - give: spoon
+                to: volunteer
+              - goto: caves
+            lose:
+              - say: "Splash. Soggy. But you made it across."
+              - goto: caves
+
+  caves:
+    place: Glowcap Caves
+    title: The Glowcap Caves
+    text: >
+      Glowing blue mushrooms light up a twisty cave. Streamers and balloons hang
+      everywhere, and you hear party music far ahead. But the tunnel is blocked by
+      a giant spider web... and a giant spider, covered in glitter.
+    choices:
+      - label: Fight spider
+        then:
+          - fight: spider
+            win:
+              - say: "The spider scuttles off to sulk. The tunnel is clear!"
+              - goto: hall
+            lose:
+              - say: "The spider wraps you up like presents and carries you... right into the party."
+              - goto: hall
+      - label: Offer it honey
+        then:
+          - check: {stat: kind, dc: 9, who: best}
+            pass:
+              - say: "The spider has never been offered a snack before. She lets you pass, happily slurping."
+              - heal: 2
+              - goto: hall
+            fail:
+              - say: "The spider wants ALL the snacks. Including you!"
+              - fight: spider
+                win:
+                  - goto: hall
+                lose:
+                  - goto: hall
+      - label: Squeeze past
+        then:
+          - check: {stat: sneaky, dc: 11, who: all}
+            pass:
+              - say: "One by one you wiggle through a gap in the web. Not one strand twangs."
+              - goto: hall
+            fail:
+              - say: "TWANG! The spider wakes up!"
+              - fight: spider
+                win:
+                  - goto: hall
+                lose:
+                  - goto: hall
+
+  hall:
+    place: Goblin Hall
+    title: The Goblin King's Hall
+    text: >
+      A huge hall full of goblins in party hats! On a throne made of cushions sits
+      the Goblin King... who is about as tall as a cat. In front of him, on a golden
+      plate, is Grandma's pie. "MY birthday! MY pie!" he squeaks. His guards step forward.
+    choices:
+      - label: Fight the guards
+        then:
+          - fight: goblins
+            win:
+              - say: "The guards flee into the cushions. The little king bursts into tears."
+              - goto: ending_share
+            lose:
+              - say: "The goblins tie you up with streamers. But the little king looks... lonely."
+              - goto: ending_share
+      - label: Sneak the pie
+        then:
+          - check: {stat: sneaky, dc: 13, who: volunteer}
+            pass:
+              - say: "Your sneakiest hero tiptoes to the throne and swaps the pie for a mushroom. Nobody notices!"
+              - goto: ending_sneak
+            fail:
+              - say: "CRASH! The plate clatters. Every goblin turns around."
+              - fight: goblins
+                win:
+                  - goto: ending_share
+                lose:
+                  - goto: ending_share
+      - label: Ask why
+        then:
+          - check: {stat: kind, dc: 10, who: best}
+            pass:
+              - say: "The king sniffles. 'Nobody ever comes to my birthday. I just wanted a cake...'"
+              - goto: ending_share
+            fail:
+              - say: "'Why?! WHY?! Because it's MINE!' the king shouts. 'GUARDS!'"
+              - fight: goblins
+                win:
+                  - goto: ending_share
+                lose:
+                  - goto: ending_share
+
+  ending_share:
+    place: Goblin Hall
+    title: A Very Goblin Birthday
+    text: >
+      It turns out the Goblin King is a kid, just like you, and nobody ever comes to his
+      birthday. So you make him a deal: Grandma bakes TWO pies, and everyone shares.
+    then:
+      - say: "Back at the cottage, Grandma laughs and starts baking. That night, heroes and goblins eat pie together. Best party ever."
+      - end: "You saved the pie AND made a new friend. Happy birthday, Goblin King!"
+
+  ending_sneak:
+    place: Grandma's Cottage
+    title: The Great Pie Heist
+    text: >
+      You race home through the forest with the pie, giggling all the way.
+      Grandma is thrilled... but she notices a tiny invitation in the crumbs.
+      "To anyone. Please come to my party. Love, the King."
+    then:
+      - say: "Grandma smiles. 'Next year, we'll bring him a cake of his own.'"
+      - end: "The pie is safe! And next year, the Goblin King gets a REAL birthday party."
