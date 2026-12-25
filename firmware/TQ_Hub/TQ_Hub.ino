@@ -21,7 +21,8 @@
 //   @RESP mac seq value hub_ms                an answer (sent again if it changes)
 //   @ERR message
 //
-// Arduino IDE: "ESP32S3 Dev Module", USB CDC On Boot: Enabled, LEFT USB port.
+// Arduino IDE: "ESP32S3 Dev Module" (not Octal), LEFT USB port. Works with USB CDC
+// On Boot either Enabled or Disabled.
 // No extra libraries.
 // ============================================================================
 #include <Arduino.h>
@@ -31,6 +32,17 @@
 #include <esp_wifi.h>
 
 #include "tq_protocol.h"
+
+// Always talk over the native USB port, whatever "USB CDC On Boot" is set to.
+#if ARDUINO_USB_CDC_ON_BOOT
+#define LINK Serial
+#elif defined(ARDUINO_USB_MODE) && ARDUINO_USB_MODE
+#include "HWCDC.h"
+static HWCDC usbLink;  // the core only makes one when CDC On Boot is enabled
+#define LINK usbLink
+#else
+#define LINK Serial
+#endif
 
 static const uint8_t HUB_FW = 1;
 static const int PIN_LED = 6;          // optional activity LED (-1 = none)
@@ -88,7 +100,7 @@ static void blink() {
 static void printCtrl(Ctrl &c, uint32_t now) {
   char m[13];
   macStr(c.mac, m);
-  Serial.printf("@CTRL\t%s\t%d\t%u\t%u\n", m, now - c.lastSeen < ABSENT_MS ? 1 : 0, c.battMv, c.shown);
+  LINK.printf("@CTRL\t%s\t%d\t%u\t%u\n", m, now - c.lastSeen < ABSENT_MS ? 1 : 0, c.battMv, c.shown);
 }
 
 // ---------------------------------------------------------------- radio
@@ -134,14 +146,14 @@ static void handleHello(const RxItem &it) {
   if (isNew) printCtrl(*c, it.at);
   if (it.h.screenSeq != c->shown) {
     c->shown = it.h.screenSeq;
-    if (c->shown && c->shown == c->seq) Serial.printf("@SHOWN\t%s\t%u\n", m, c->shown);
+    if (c->shown && c->shown == c->seq) LINK.printf("@SHOWN\t%s\t%u\n", m, c->shown);
   }
   if (it.h.respSeq &&
       (!c->haveResp || it.h.respSeq != c->respSeq || it.h.respValue != c->respValue)) {
     c->haveResp = true;
     c->respSeq = it.h.respSeq;
     c->respValue = it.h.respValue;
-    Serial.printf("@RESP\t%s\t%u\t%d\t%lu\n", m, c->respSeq, c->respValue, (unsigned long)it.at);
+    LINK.printf("@RESP\t%s\t%u\t%d\t%lu\n", m, c->respSeq, c->respValue, (unsigned long)it.at);
   }
   blink();
 }
@@ -187,19 +199,19 @@ static void handleLine(char *ln, uint32_t now) {
   uint8_t m[6];
   bool all = n >= 2 && !strcmp(f[1], "ALL");
   if (!strcmp(f[0], "HELLO")) {
-    Serial.printf("@HUB\t%u\t%u\n", HUB_FW, tq::VERSION);
+    LINK.printf("@HUB\t%u\t%u\n", HUB_FW, tq::VERSION);
     for (auto &c : ctrls) if (c.used) printCtrl(c, now);
   } else if (!strcmp(f[0], "SCREEN") && n >= 9) {
-    if (!all && !parseMac(f[1], m)) { Serial.println("@ERR\tbad mac"); return; }
+    if (!all && !parseMac(f[1], m)) { LINK.println("@ERR\tbad mac"); return; }
     Ctrl *c = all ? nullptr : findCtrl(m);
-    if (!all && !c) { Serial.printf("@ERR\tunknown controller %s\n", f[1]); return; }
+    if (!all && !c) { LINK.printf("@ERR\tunknown controller %s\n", f[1]); return; }
     uint16_t seq = nextSeq++;
     if (!nextSeq) nextSeq = 1;
     if (all) { for (auto &x : ctrls) if (x.used) setScreen(x, seq, f); }
     else setScreen(*c, seq, f);
-    Serial.printf("@SEQ\t%s\t%u\n", f[1], seq);
+    LINK.printf("@SEQ\t%s\t%u\n", f[1], seq);
   } else if (!strcmp(f[0], "BUZZ") && n >= 3) {
-    if (!all && !parseMac(f[1], m)) { Serial.println("@ERR\tbad mac"); return; }
+    if (!all && !parseMac(f[1], m)) { LINK.println("@ERR\tbad mac"); return; }
     for (auto &x : ctrls) {
       if (!x.used || (!all && memcmp(x.mac, m, 6))) continue;
       x.buzzId++;
@@ -211,14 +223,14 @@ static void handleLine(char *ln, uint32_t now) {
     Ctrl *c = findCtrl(m);
     if (c) { esp_now_del_peer(c->mac); c->used = false; }
   } else if (f[0][0]) {
-    Serial.printf("@ERR\tunknown command %s\n", f[0]);
+    LINK.printf("@ERR\tunknown command %s\n", f[0]);
   }
 }
 
 // ---------------------------------------------------------------- setup / loop
 void setup() {
-  Serial.setRxBufferSize(4096);
-  Serial.begin(115200);
+  LINK.setRxBufferSize(4096);
+  LINK.begin(115200);
   if (PIN_LED >= 0) pinMode(PIN_LED, OUTPUT);
   rxQueue = xQueueCreate(32, sizeof(RxItem));
   nextSeq = 1 + esp_random() % 60000;
@@ -230,14 +242,14 @@ void setup() {
   esp_wifi_set_channel(tq::CHANNEL, WIFI_SECOND_CHAN_NONE);
   esp_wifi_set_promiscuous(false);
   esp_wifi_set_max_tx_power(60);  // 15 dBm is plenty indoors
-  if (esp_now_init() != ESP_OK) Serial.println("@ERR\tESP-NOW failed to start");
+  if (esp_now_init() != ESP_OK) LINK.println("@ERR\tESP-NOW failed to start");
   esp_now_register_recv_cb(onRecv);
   esp_now_peer_info_t p = {};
   memcpy(p.peer_addr, BCAST, 6);
   p.ifidx = WIFI_IF_STA;
   esp_now_add_peer(&p);
   delay(200);
-  Serial.printf("@HUB\t%u\t%u\n", HUB_FW, tq::VERSION);
+  LINK.printf("@HUB\t%u\t%u\n", HUB_FW, tq::VERSION);
 }
 
 void loop() {
@@ -246,8 +258,8 @@ void loop() {
   RxItem it;
   while (xQueueReceive(rxQueue, &it, 0) == pdTRUE) handleHello(it);
 
-  while (Serial.available()) {
-    int ch = Serial.read();
+  while (LINK.available()) {
+    int ch = LINK.read();
     if (ch == '\r') continue;
     if (ch == '\n') { line[lineLen] = 0; if (lineLen) handleLine(line, now); lineLen = 0; }
     else if (lineLen < sizeof(line) - 1) line[lineLen++] = (char)ch;

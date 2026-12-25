@@ -22,8 +22,9 @@ flash `CL_Hub` and `CL_Scanner` from the crash-landing repo.
 
 ## Flashing
 
-**Hub:** open `firmware/TQ_Hub/TQ_Hub.ino` (two tabs). Board **ESP32S3 Dev Module**,
-**USB CDC On Boot: Enabled**, upload through the **left** USB port. No libraries.
+**Hub:** open `firmware/TQ_Hub/TQ_Hub.ino` (two tabs). Board **ESP32S3 Dev Module**
+(the plain one, not "Octal"), upload through the **left** USB port. No libraries.
+The USB CDC On Boot setting doesn't matter for the hub.
 
 **Handhelds:** open `firmware/TQ_Controller/TQ_Controller.ino` (two tabs). Board
 **XIAO_ESP32C3**, **USB CDC On Boot: Enabled**. Library: **U8g2**. After the first
