@@ -28,11 +28,16 @@ STATUS = {"thinking": ("...", DIM), "ready": ("READY", GREEN), "turn": ("TURN", 
 
 
 class Screen:
-    def __init__(self, state, fullscreen=False):
+    def __init__(self, state, fullscreen=False, display=0):
         pygame.init()
         pygame.display.set_caption("Table Quest")
         flags = pygame.RESIZABLE | (pygame.FULLSCREEN if fullscreen else 0)
-        self.win = pygame.display.set_mode((W, H) if not fullscreen else (0, 0), flags)
+        n = pygame.display.get_num_displays()
+        self.display = display if 0 <= display < n else 0
+        if display >= n:
+            print(f"Only {n} display(s) found - using display 0. Is the TV set to extend, not mirror?")
+        self.win = pygame.display.set_mode((W, H) if not fullscreen else (0, 0), flags,
+                                           display=self.display)
         self.canvas = pygame.Surface((W, H))
         self.st = state
         self.full = fullscreen
@@ -86,7 +91,8 @@ class Screen:
         elif e.key == pygame.K_f:
             self.full = not self.full
             pygame.display.set_mode((0, 0) if self.full else (W, H),
-                                    pygame.RESIZABLE | (pygame.FULLSCREEN if self.full else 0))
+                                    pygame.RESIZABLE | (pygame.FULLSCREEN if self.full else 0),
+                                    display=self.display)
         elif e.key == pygame.K_SPACE:
             st.skip.set()
         elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):

@@ -76,6 +76,7 @@ pip3 install -r requirements.txt
 python3 game.py              # hub plugged in, controllers switched on
 python3 game.py --sim 4      # no hardware: 4 pretend players
 python3 game.py --voice      # read the story aloud (Mac: built-in voice)
+python3 game.py --display 1 --full   # fullscreen on the TV (Displays set to extend)
 ```
 
 Put the window on the TV. **F** fullscreen, **Space** skip narration, **Enter** start the

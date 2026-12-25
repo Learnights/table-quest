@@ -7,6 +7,7 @@ TABLE QUEST - the sit-down adventure game for the handhelds.
     python3 game.py adventures/other.yaml play a different adventure
     python3 game.py --voice               read the story aloud
     python3 game.py --full                start fullscreen (F toggles)
+    python3 game.py --display 1 --full    fullscreen on the TV (Mac set to extend displays)
 
 On the TV window:  Space skips narration, Enter starts / closes a vote,
 Tab opens the host console for questions and DM commands (/help).
@@ -35,6 +36,7 @@ def main():
     ap.add_argument("--port", help="serial port of the hub (normally found automatically)")
     ap.add_argument("--voice", action="store_true", help="read the story aloud")
     ap.add_argument("--full", action="store_true", help="start fullscreen")
+    ap.add_argument("--display", type=int, default=0, help="which screen: 0 = main, 1 = the TV (extended)")
     ap.add_argument("--fast", type=float, default=1.0, help=argparse.SUPPRESS)  # test speed-up
     ap.add_argument("--shots", help=argparse.SUPPRESS)                          # test screenshots
     ap.add_argument("--quit-after", type=float, help=argparse.SUPPRESS)
@@ -57,7 +59,7 @@ def main():
         voice = Voice(True)
 
     from tq.screen import Screen
-    screen = Screen(st, fullscreen=args.full)
+    screen = Screen(st, fullscreen=args.full, display=args.display)
     game = Game(hub, st, adv, voice=voice, pace=args.fast, log=log)
     errors = []
 
