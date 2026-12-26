@@ -41,6 +41,27 @@ def short(s: str, n: int = LABEL) -> str:
     return s if len(s) <= n else s[: n - 1] + "."
 
 
+FILLER = ("the ", "a ", "an ", "to ", "of ", "your ", "some ")
+
+
+def compact(s: str, n: int = LABEL) -> str:
+    """Fit a menu option on the controller: drop filler words, then cut at a word break."""
+    s = hh.ascii_text(str(s)).strip()
+    if len(s) <= n:
+        return s
+    words = s.split()
+    out = [words[0]] + [w for w in words[1:] if (w.lower() + " ") not in FILLER]
+    t = " ".join(out)
+    if len(t) <= n:
+        return t
+    cut = ""
+    for w in out:
+        if len(cut) + len(w) + (1 if cut else 0) > n:
+            break
+        cut = f"{cut} {w}".strip()
+    return cut if len(cut) >= n // 2 else t[:n]
+
+
 def health_word(c) -> str:
     if c.hp <= 0:
         return "down"
@@ -223,7 +244,7 @@ class Table:
     def menu(self, p: Player, title: str, labels: list, buzz=hh.DOUBLE, timeout=None,
              interruptible=False) -> int | None:
         """One player picks from a list. Long lists are split into pages with More..."""
-        labels = [short(x) for x in labels]
+        labels = [compact(x) for x in labels]
         pages, cur, size = [], [], 0
         for i, lab in enumerate(labels):
             if cur and size + len(lab) + 1 > MENU_BYTES - 12:
@@ -266,14 +287,21 @@ class Table:
         """Players pick from options at the same time. Raises HostInput if the host types.
         Returns {'picks': {name: label}, 'winner': label, 'asks': [...], 'else': [...]}"""
         voters = [p for p in (who or self.players) if p.hero.hp > 0] or (who or self.players)
-        opts = [short(o) for o in options][:6]
+        full = [hh.ascii_text(str(o)).strip() for o in options][:6]      # shown on the TV
+        opts = [compact(o) for o in full]                                 # shown on the controllers
+        seen = set()
+        for i, o in enumerate(opts):          # keep controller labels distinct after shortening
+            while o in seen:
+                o = o[:-1] + str(i + 1)
+            seen.add(o)
+            opts[i] = o
         menu = opts + ([ELSE, ASK] if allow_else else [ASK])
         while sum(len(x) + 1 for x in menu) > MENU_BYTES and len(opts) > 2:
-            opts = opts[:-1]
+            opts, full = opts[:-1], full[:-1]
             menu = opts + ([ELSE, ASK] if allow_else else [ASK])
         ask_i = len(menu) - 1
-        self.show(choices=opts, votes=[], winner=-1, prompt=prompt, asks=[])
-        self.host(f"[VOTE] {prompt}: {' | '.join(opts)}")
+        self.show(choices=full, votes=[], winner=-1, prompt=prompt, asks=[])
+        self.host(f"[VOTE] {prompt}: {' | '.join(full)}")
         asks_seen = []
         asks = {p.mac: self.hub.screen(p.mac, hh.CHOICE, "WHAT DO YOU DO?", "\n".join(menu), hh.TRIPLE)
                 for p in voters}
@@ -306,14 +334,14 @@ class Table:
                 elses.append(p.name)
                 picks[p.name] = ELSE
             elif v < len(opts):
-                picks[p.name] = opts[v]
+                picks[p.name] = full[v]
                 counts[v] += 1
         if any(counts):
             top = max(counts)
-            winner = opts[random.choice([i for i, c in enumerate(counts) if c == top])]
+            winner = full[random.choice([i for i, c in enumerate(counts) if c == top])]
         else:
-            winner = ELSE if elses else (opts[0] if opts else "")
-        self.show(votes=counts, winner=opts.index(winner) if winner in opts else -1)
+            winner = ELSE if elses else (full[0] if full else "")
+        self.show(votes=counts, winner=full.index(winner) if winner in full else -1)
         self.host(f"[VOTE RESULT] {picks} -> {winner}" + (f"; something else: {elses}" if elses else ""))
         self.sleep(1.5)
         return {"picks": picks, "winner": winner, "asks": asks_seen, "else": elses}

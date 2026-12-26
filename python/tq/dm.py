@@ -27,7 +27,7 @@ TOOLS = [
          "required": ["text"]}},
     {"name": "offer_choices", "description": (
         "Ask the players what they do. Options appear on every controller (plus 'Something else...' and "
-        "'? Ask the DM'). Each option at most 18 characters. Returns each player's pick and the majority. "
+        "'? Ask the DM'). Each option AT MOST 18 characters including spaces (controller screen width). Returns each player's pick and the majority. "
         "Use 'who' to ask only some players (e.g. one player's decision)."),
      "input_schema": {"type": "object", "properties": {
          "prompt": {"type": "string", "description": "Short question shown on the TV."},
@@ -110,8 +110,9 @@ HOW TO RUN THE GAME
   surprising detail that makes a place feel real. Give NPCs distinct voices. Don't repeat the
   same images or phrases; don't over-explain; end on something the players can act on.
 - When a player does something well, describe it so they feel clever or cool.
-- After narrating, almost always call offer_choices. Options are concrete actions of at most 18
-  characters ("Search the desk", "Question Tobin", "Climb the stairs"). 2-5 options. Include ways
+- After narrating, almost always call offer_choices. Options are concrete actions of AT MOST 18
+  CHARACTERS including spaces - count them ("Search the desk", "Question Tobin", "Search docks").
+  Longer ones get cut down on the controllers. 2-5 options. Include ways
   to leave when it makes sense. Never offer an option that gives away a hidden secret.
 - When a result comes back with 'Something else', the host has typed what that player wants to do.
   Treat it like a real player action: ask for a check if needed, then narrate the result.
