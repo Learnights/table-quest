@@ -68,7 +68,35 @@ See the top of `firmware/TQ_Hub/tq_protocol.h` (radio) and `TQ_Hub.ino` (USB).
 Every message carries the full current state and the hub repeats each screen
 until the handheld confirms it, so lost packets don't matter.
 
-## Playing the game (stage 1)
+## Playing the 5e game with Claude as DM
+
+```
+cd python
+python3 -m pip install -r requirements.txt anthropic
+python3 play.py --sim 3 --scripted     # test: pretend players, scripted DM, no API use
+python3 play.py --sim 3                # pretend players, real Claude DM
+python3 play.py                        # the real thing: hub + controllers
+python3 play.py --display 1 --full --voice
+```
+
+Needs `ANTHROPIC_API_KEY` set (see the setup notes). Default campaign: `campaigns/drowned_lantern.yaml`.
+
+**The Terminal is the host console** (keep it on the laptop; the TV shows only the story):
+
+| Type | What happens |
+|---|---|
+| a question, then Enter | relayed to Claude, who answers on the TV |
+| `/note text` | a private nudge to the DM |
+| `/do Pip picks the lock` | a player does something |
+| Enter on an empty line | start the game / skip narration / close a vote |
+| `/status`, `/scene`, `/usage`, `/quit` | party status, DM briefing, API tokens used, quit |
+
+When a player picks **Something else...** on their controller, the Terminal asks you to type
+what they want to do. **? Ask the DM** puts "NAME has a question!" on the TV.
+
+Tests: `python3 tests/dm_loop_test.py` (DM loop with a fake API), `tests/combat_test.py`.
+
+## Playing the stage 1 game (Goblin King)
 
 ```
 cd python

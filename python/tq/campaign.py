@@ -208,3 +208,35 @@ class CampaignState:
     @classmethod
     def from_json(cls, s: str) -> "CampaignState":
         return cls(**json.loads(s))
+
+
+def layout(c: Campaign) -> tuple:
+    """Map positions for the TV: one place per distinct scene 'place', laid out in story order.
+    Scenes can give map: [x, y] (0-100) to place themselves."""
+    import math
+    order, seen, queue, edges = [], set(), [c.data.get("start")], set()
+    place = lambda k: c.scene(k).get("place") or c.scene(k).get("title", k)
+    while queue:
+        k = queue.pop(0)
+        if k in seen or k not in c.scenes:
+            continue
+        seen.add(k)
+        p = place(k)
+        if p not in order:
+            order.append(p)
+        for x in c.scene(k).get("exits", []) or []:
+            if x.get("to") in c.scenes:
+                q = place(x["to"])
+                if q != p:
+                    edges.add(tuple(sorted((p, q))))
+                queue.append(x["to"])
+    for k in c.scenes:
+        if place(k) not in order:
+            order.append(place(k))
+    given = {place(k): tuple(sc["map"]) for k, sc in c.scenes.items() if sc.get("map")}
+    n = len(order)
+    places = {}
+    for i, p in enumerate(order):
+        t = i / max(1, n - 1)
+        places[p] = given.get(p, (10 + 80 * t, 70 - 45 * t + 15 * math.sin(i * 2.1)))
+    return places, sorted(edges)

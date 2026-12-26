@@ -35,9 +35,11 @@ class SimHub:
         if kind == CHOICE:
             opts = [o for o in text.split("\n") if o]
             # mostly real choices; now and then someone asks a question (last option "? Ask")
-            pick = random.randrange(len(opts))
-            if opts[-1].startswith("?") and len(opts) > 1 and random.random() < 0.85:
-                pick = random.randrange(len(opts) - 1)
+            # pretend players don't pick "Something else..." (that needs a human host to type)
+            real = [i for i, o in enumerate(opts) if not o.startswith("Something else")]
+            pick = random.choice(real)
+            if opts[-1].startswith("?") and len(real) > 1 and random.random() < 0.85:
+                pick = random.choice([i for i in real if i != len(opts) - 1])
             value = pick
         elif kind == DICE:
             value = sum(random.randint(1, max(2, a)) for _ in range(max(1, b)))
