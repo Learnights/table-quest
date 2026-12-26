@@ -107,7 +107,7 @@ class Screen5e(Screen):
         y = box.y + 60
         if v["choices"]:
             y = self.wrap(shown, self.f_small, INK, box.x + 20, y, box.w - 40, max_lines=5)
-            cy = max(y + 6, box.y + 150)
+            cy = y + 10
             self.choices_v(v, box.x + 20, cy, box.w - 40, box.bottom - 8 - cy)
         else:
             self.wrap(shown, self.f_text, INK, box.x + 20, y, box.w - 40, max_lines=6 if v.get("mech") else 7)
@@ -173,7 +173,7 @@ class Screen5e(Screen):
     def choices_v(self, v, x, y, w, room):
         c = self.canvas
         n = max(1, len(v["choices"]))
-        step = max(26, min(40, room // n))
+        step = max(24, min(40, room // n))
         total = sum(v["votes"]) if v["votes"] else 0
         for i, label in enumerate(v["choices"]):
             row = pygame.Rect(x, y + i * step, w, step - 6)
@@ -183,7 +183,7 @@ class Screen5e(Screen):
                 pygame.draw.rect(c, (110, 140, 200) if not win else GREEN,
                                  (row.x, row.y, int(row.w * v["votes"][i] / total), row.h), border_radius=8)
             f = self.f_med if step >= 36 else self.f_small
-            self.text(f"{i + 1}. {label}", f, INK, row.x + 12, row.y + (step - 30) // 2 + 3)
+            self.text(f"{'ABCDEFGH'[i]}.  {label}", f, INK, row.x + 12, row.y + (step - 30) // 2 + 3)
             if total and i < len(v["votes"]):
                 self.text(str(v["votes"][i]), f, INK, row.right - 30, row.y + (step - 30) // 2 + 3)
 

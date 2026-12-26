@@ -41,7 +41,8 @@ def short(s: str, n: int = LABEL) -> str:
     return s if len(s) <= n else s[: n - 1] + "."
 
 
-FILLER = ("the ", "a ", "an ", "to ", "of ", "your ", "some ")
+FILLER = ("the ", "a ", "an ", "to ", "of ", "your ", "some ", "his ", "her ", "their ", "its ", "at ",
+          "about ", "for ", "into ", "with ")
 
 
 def compact(s: str, n: int = LABEL) -> str:
@@ -287,17 +288,13 @@ class Table:
         """Players pick from options at the same time. Raises HostInput if the host types.
         Returns {'picks': {name: label}, 'winner': label, 'asks': [...], 'else': [...]}"""
         voters = [p for p in (who or self.players) if p.hero.hp > 0] or (who or self.players)
-        full = [hh.ascii_text(str(o)).strip() for o in options][:6]      # shown on the TV
-        opts = [compact(o) for o in full]                                 # shown on the controllers
-        seen = set()
-        for i, o in enumerate(opts):          # keep controller labels distinct after shortening
-            while o in seen:
-                o = o[:-1] + str(i + 1)
-            seen.add(o)
-            opts[i] = o
+        full = [hh.ascii_text(str(o)).strip() for o in options][:8]      # shown on the TV, lettered
+        letters = "ABCDEFGH"
+        # the controller shows the letter and a short reminder; the TV has the full text
+        opts = [f"{letters[i]} {compact(o, LABEL - 1)}" for i, o in enumerate(full)]
         menu = opts + ([ELSE, ASK] if allow_else else [ASK])
-        while sum(len(x) + 1 for x in menu) > MENU_BYTES and len(opts) > 2:
-            opts, full = opts[:-1], full[:-1]
+        while sum(len(x) + 1 for x in menu) > MENU_BYTES:
+            opts = [o[:max(3, len(o) - 2)] for o in opts]
             menu = opts + ([ELSE, ASK] if allow_else else [ASK])
         ask_i = len(menu) - 1
         self.show(choices=full, votes=[], winner=-1, prompt=prompt, asks=[])
