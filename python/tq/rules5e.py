@@ -332,6 +332,8 @@ class Creature:
         if self.is_pc:
             if overflow >= self.max_hp:
                 return {"dropped": True, "died": True}
+            for c in ("hidden", "dodging", "blessed", "guidance"):
+                self.remove(c)
             self.add("unconscious")
             self.add("prone")
             return {"dropped": True, "died": False}
@@ -710,7 +712,10 @@ def end_of_turn(c: Creature) -> list:
             info["rounds"] -= 1
             if info["rounds"] <= 0:
                 c.remove(name)
-                out.append(f"{c.name} is no longer {name}.")
+                if name in CONDITIONS or name == "slowed":
+                    out.append(f"{c.name} is no longer {name}.")
+                elif name in ("blessed", "guidance", "shield of faith"):
+                    out.append(f"{name.title()} on {c.name} wears off.")
     return out
 
 

@@ -113,6 +113,8 @@ Rules data in `python/tq/srd/` is rebuilt with `python3 tools/build_srd.py <SRD 
 
 Tests: `python3 tests/combat_test.py` (400 random fights).
 
+Try the rules yourself: `python3 python/fight.py` (you play the heroes; `--help` for options).
+
 ## Legal
 
 This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by
