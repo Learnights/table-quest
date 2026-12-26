@@ -35,7 +35,8 @@ class Screen:
         n = pygame.display.get_num_displays()
         self.display = display if 0 <= display < n else 0
         if display >= n:
-            print(f"Only {n} display(s) found - using display 0. Is the TV set to extend, not mirror?")
+            print(f"Only {n} display(s) found - using display 0. Is the TV plugged in and set to extend?"
+                  " (Or drag the window onto the TV and press F.)")
         self.win = pygame.display.set_mode((W, H) if not fullscreen else (0, 0), flags,
                                            display=self.display)
         self.canvas = pygame.Surface((W, H))
@@ -89,10 +90,15 @@ class Screen:
         elif e.key == pygame.K_TAB:
             st.update(console_open=True)
         elif e.key == pygame.K_f:
+            # fullscreen on whichever screen the window is on now (drag it to the TV first)
             self.full = not self.full
-            pygame.display.set_mode((0, 0) if self.full else (W, H),
-                                    pygame.RESIZABLE | (pygame.FULLSCREEN if self.full else 0),
-                                    display=self.display)
+            try:
+                pygame.display.toggle_fullscreen()
+            except pygame.error:
+                pygame.display.set_mode((0, 0) if self.full else (W, H),
+                                        pygame.RESIZABLE | (pygame.FULLSCREEN if self.full else 0),
+                                        display=self.display)
+            self.win = pygame.display.get_surface()
         elif e.key == pygame.K_SPACE:
             st.skip.set()
         elif e.key in (pygame.K_RETURN, pygame.K_KP_ENTER):
