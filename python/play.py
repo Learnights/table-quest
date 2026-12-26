@@ -42,6 +42,7 @@ def main():
     ap.add_argument("--model", default=None, help="Claude model (default claude-sonnet-5-5)")
     ap.add_argument("--flavor", choices=["key", "all", "off"], default="key",
                     help="Claude-written combat narration: key moments (default), every action, or off")
+    ap.add_argument("--no-grid", action="store_true", help="fights without a battle map (quicker)")
     ap.add_argument("--port")
     ap.add_argument("--voice", action="store_true", help="read narration aloud (Mac voice)")
     ap.add_argument("--voice-name", default="", help='Mac voice, e.g. "Zoe (Premium)" (list them: say -v ?)')
@@ -92,10 +93,10 @@ def main():
             table.join(level)
             if args.scripted:
                 from tq.dm import ScriptedDM
-                dm = ScriptedDM(table, camp, state)
+                dm = ScriptedDM(table, camp, state, use_grid=not args.no_grid)
             else:
                 from tq.dm import ClaudeDM, MODEL
-                dm = ClaudeDM(table, camp, state, model=args.model or MODEL)
+                dm = ClaudeDM(table, camp, state, model=args.model or MODEL, use_grid=not args.no_grid)
             dm_box["dm"] = dm
             dm.run()
             print("\nThe adventure is over. Press Esc on the TV window (or type /quit) to close.")

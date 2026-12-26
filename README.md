@@ -94,7 +94,15 @@ Needs `ANTHROPIC_API_KEY` set (see the setup notes). Default campaign: `campaign
 When a player picks **Something else...** on their controller, the Terminal asks you to type
 what they want to do. **? Ask the DM** puts "NAME has a question!" on the TV.
 
-Tests: `python3 tests/dm_loop_test.py` (DM loop with a fake API), `tests/combat_test.py`.
+**Battle maps:** when a fight starts, Claude draws the battlefield (walls, pillars, trees, low
+walls, water, rubble, doors) and the TV shows it with A1-style grid labels. On a hero's turn the
+controller offers **Move**: suggested spots ("Next to Bandit 2 (H6)", "Into cover (E4)",
+"Back off (B9)") or **Pick a square...** by column letter and row number. Reach, range, cover
+(+2 / +5 AC), difficult terrain and opportunity attacks are all worked out on the grid.
+**? Ask the DM** is in the combat menu too. `--no-grid` plays fights without a map.
+
+Tests: `python3 tests/dm_loop_test.py` (DM loop with a fake API), `tests/combat_test.py`,
+`tests/grid_test.py` (300 random fights on maps).
 
 ## Playing the stage 1 game (Goblin King)
 

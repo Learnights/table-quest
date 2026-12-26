@@ -90,16 +90,19 @@ class Screen5e(Screen):
             self.wrap_center(v["text"], self.f_text, INK, 240, 1000)
             self.cards_row(v["party"], 520)
             return
-        top = pygame.Rect(16, 16, 808, 300)
+        gridmode = phase == "combat" and v.get("grid")
+        top = pygame.Rect(16, 16, 808, 440 if gridmode else 300)
         pygame.draw.rect(c, PANEL, top, border_radius=14)
-        if phase == "combat" and v["foes"]:
+        if gridmode:
+            self.grid_panel(v, top, now)
+        elif phase == "combat" and v["foes"]:
             self.combat_panel(v, top, now)
         else:
             self.map5(v, top, now)
         # story
-        box = pygame.Rect(16, 328, 808, 322)
+        box = pygame.Rect(16, 468, 808, 182) if gridmode else pygame.Rect(16, 328, 808, 322)
         pygame.draw.rect(c, PANEL, box, border_radius=14)
-        self.text(v["title"], self.f_title, GOLD, box.x + 20, box.y + 12)
+        self.text(v["title"], self.f_med if gridmode else self.f_title, GOLD, box.x + 20, box.y + 12)
         shown = v["text"]
         n = int((now - v["text_at"]) * 45)
         if n < len(shown):
@@ -109,6 +112,8 @@ class Screen5e(Screen):
             y = self.wrap(shown, self.f_small, INK, box.x + 20, y, box.w - 40, max_lines=5)
             cy = y + 10
             self.choices_v(v, box.x + 20, cy, box.w - 40, box.bottom - 8 - cy)
+        elif gridmode:
+            self.wrap(shown, self.f_small, INK, box.x + 20, y - 6, box.w - 40, max_lines=4 if v.get("mech") else 5)
         else:
             self.wrap(shown, self.f_text, INK, box.x + 20, y, box.w - 40, max_lines=6 if v.get("mech") else 7)
         if v.get("mech"):     # the engine's plain result under the flavoured narration
@@ -140,6 +145,101 @@ class Screen5e(Screen):
         fake.places, fake.paths, fake.visited = m["places"], m["paths"], m["visited"]
         fake.place, fake.place_from, fake.moved_at = m["place"], m["from"], m["at"]
         self.map(fake, r, now)
+
+    TERRAIN = {".": (44, 48, 62), "#": (16, 16, 24), "o": (44, 48, 62), "T": (40, 58, 44), "=": (44, 48, 62),
+               "~": (40, 70, 110), ":": (70, 60, 48), "+": (90, 72, 50)}
+
+    def grid_panel(self, v, r, now):
+        """Battle map with A1 labels, terrain, tokens and the current hero's movement range."""
+        c = self.canvas
+        g = v["grid"]
+        rows = g["rows"]
+        h, w = len(rows), len(rows[0]) if rows else 0
+        side = 230                                   # monster list on the right
+        area = pygame.Rect(r.x + 30, r.y + 48, r.w - side - 44, r.h - 60)
+        cell = max(12, min(area.w // max(1, w), area.h // max(1, h)))
+        ox, oy = area.x, area.y
+        self.text(f"{g.get('title') or 'Battle'}  -  round {v['round']}", self.f_small, RED, r.x + 14, r.y + 6)
+        reach = {tuple(p) for p in g.get("reach", [])}
+        for y, row in enumerate(rows):
+            for x, t in enumerate(row):
+                rc = pygame.Rect(ox + x * cell, oy + y * cell, cell, cell)
+                pygame.draw.rect(c, self.TERRAIN.get(t, (44, 48, 62)), rc)
+                if (x, y) in reach:
+                    tint = pygame.Surface((cell, cell), pygame.SRCALPHA)
+                    tint.fill((140, 220, 255, 34))
+                    c.blit(tint, rc.topleft)
+                if t == "#":
+                    pygame.draw.rect(c, (70, 72, 90), rc, 1)
+                elif t == "o":
+                    pygame.draw.circle(c, (120, 120, 135), rc.center, cell * 0.38)
+                elif t == "T":
+                    pygame.draw.circle(c, (60, 120, 70), rc.center, cell * 0.42)
+                    pygame.draw.circle(c, (90, 60, 40), rc.center, cell * 0.12)
+                elif t == "=":
+                    pygame.draw.rect(c, (150, 110, 70), (rc.x + 2, rc.centery - cell // 6, cell - 4, cell // 3))
+                elif t == "~":
+                    pygame.draw.arc(c, (110, 160, 220), (rc.x + 3, rc.y + cell // 3, cell - 6, cell // 3), 0.2, 2.9, 1)
+                elif t == ":":
+                    for k in range(3):
+                        pygame.draw.circle(c, (120, 100, 80), (rc.x + 4 + k * cell // 3, rc.y + 4 + (k * 7) % (cell - 6)), 2)
+                elif t == "+":
+                    pygame.draw.rect(c, (140, 110, 70), rc, 2)
+                pygame.draw.rect(c, (60, 64, 82), rc, 1)
+        for x in range(w):
+            s_ = self.f_tiny.render("ABCDEFGHIJKLMNOPQRSTUVWXYZ"[x], True, DIM)
+            c.blit(s_, s_.get_rect(center=(ox + x * cell + cell // 2, oy - 10)))
+        for y in range(h):
+            s_ = self.f_tiny.render(str(y + 1), True, DIM)
+            c.blit(s_, s_.get_rect(midright=(ox - 5, oy + y * cell + cell // 2)))
+        for t in g["tokens"]:
+            cx, cy = ox + t["x"] * cell + cell // 2, oy + t["y"] * cell + cell // 2
+            rad = int(cell * 0.4)
+            if t["side"] == "party":
+                col = CLASS_COL.get(t["cls"], (200, 200, 220))
+            else:
+                col = (215, 80, 70)
+            if t["down"]:
+                col = (90, 90, 100)
+            if t["turn"]:
+                pulse = 2 + int(2 * (1 + math.sin(now * 6)))
+                pygame.draw.circle(c, GOLD, (cx, cy), rad + pulse, 3)
+            pygame.draw.circle(c, col, (cx, cy), rad)
+            if t.get("hidden"):
+                pygame.draw.circle(c, (230, 230, 240), (cx, cy), rad, 1)
+            lab = self.f_tiny.render(t["label"], True, (15, 15, 25))
+            c.blit(lab, lab.get_rect(center=(cx, cy)))
+            if t["down"]:
+                pygame.draw.line(c, RED, (cx - rad // 2, cy - rad // 2), (cx + rad // 2, cy + rad // 2), 2)
+                pygame.draw.line(c, RED, (cx + rad // 2, cy - rad // 2), (cx - rad // 2, cy + rad // 2), 2)
+        # monster list
+        lx = r.right - side
+        y = r.y + 34
+        for f in v["foes"]:
+            row = pygame.Rect(lx, y, side - 12, 28)
+            pygame.draw.rect(c, (70, 50, 60) if f["turn"] else (48, 44, 62), row, border_radius=7)
+            col = HEALTH_COL.get(f["health"], INK)
+            self.text(f["name"][:16], self.f_small, INK if f["health"] != "down" else DIM, row.x + 8, row.y + 5)
+            hw = self.f_tiny.render(f["health"], True, col)
+            c.blit(hw, (row.right - hw.get_width() - 8, row.y + 8))
+            y += 32
+            if y > r.bottom - 60:
+                break
+        yy = r.bottom - 78
+        self.text("ORDER", self.f_tiny, DIM, lx, yy)
+        names = [n.split()[0] if len(n) > 10 else n for n in v["order"]]
+        line, x0 = "", lx
+        for i, n in enumerate(v["order"]):
+            s_ = self.f_tiny.render(names[i], True, GOLD if n == v["turn"] else DIM)
+            if x0 + s_.get_width() > r.right - 8:
+                yy += 16
+                x0 = lx
+                if yy > r.bottom - 10:
+                    break
+            if x0 == lx:
+                yy2 = yy + 16
+            c.blit(s_, (x0, yy + 16))
+            x0 += s_.get_width() + 8
 
     def combat_panel(self, v, r, now):
         c = self.canvas
@@ -240,4 +340,21 @@ class Screen5e(Screen):
     def overlays5(self, v, now):
         fake = type("V", (), {})()
         fake.dice, fake.banner = v["dice"], v["banner"]
+        if v["phase"] == "combat" and v.get("grid") and v["dice"] and now - v["dice"][3] < 2.2:
+            # on the map screen the dice go in the story box, clear of the map and monster list
+            who, val, sides, at, label = v["dice"]
+            fake.dice = None
+            box = pygame.Rect(0, 0, 200, 150)
+            box.center = (705, 562)
+            c = self.canvas
+            age = now - at
+            import random as _r
+            shown = val if age > 0.6 else _r.randint(1, sides)
+            col = GOLD if val == sides and age > 0.6 else (RED if val == 1 and age > 0.6 and sides == 20 else INK)
+            pygame.draw.rect(c, (20, 22, 34), box, border_radius=18)
+            pygame.draw.rect(c, col, box, 3, border_radius=18)
+            self.centered_at(who, self.f_tiny, DIM, box.centerx, box.y + 16)
+            self.centered_at(str(shown), self.f_big, col, box.centerx, box.centery + 2)
+            if age > 0.6 and label:
+                self.centered_at(label[:24], self.f_tiny, DIM, box.centerx, box.bottom - 16)
         self.overlays(fake, now)

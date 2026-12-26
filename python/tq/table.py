@@ -104,8 +104,9 @@ class Table:
             "party": [], "foes": [], "order": [], "turn": "", "round": 0,
             "dice": None, "banner": None, "log": deque(maxlen=6), "thinking": False,
             "asks": [], "map": {"places": {}, "paths": [], "visited": [], "place": "", "from": "", "at": 0.0},
-            "summary": [], "mech": "",
+            "summary": [], "mech": "", "grid": None,
         }
+        self.ask_dm = None        # set by the DM: answers a mid-combat question (text -> text)
 
     # ------------------------------------------------------------ view (TV) helpers
     def show(self, **kw):
@@ -146,12 +147,33 @@ class Table:
                           "ac": h.current_ac(), "conds": conds, "status": st, "turn": h.name == turn,
                           "slots": dict(h.slots), "tag": p.mac[-4:]})
         self.show(party=cards)
+        if self.combat and self.combat.grid is not None:
+            self.publish_grid(turn)
         if self.combat:
             foes = [{"name": x.name, "health": health_word(x.c), "conds": sorted(
                 c for c in x.c.conditions if c in rules5e.CONDITIONS), "turn": x.name == turn}
                 for x in self.combat.all if x.c.side != "party"]
             self.show(foes=foes, order=[x.name for x in self.combat.order], turn=turn,
                       round=self.combat.round)
+
+    def publish_grid(self, turn: str = "", reach=None):
+        cbt = self.combat
+        g = cbt.grid
+        toks = []
+        for x in cbt.all:
+            if not x.pos:
+                continue
+            nm = x.name.split()
+            label = nm[0][0] + (nm[-1] if nm[-1].isdigit() else (nm[0][1] if len(nm[0]) > 1 else ""))
+            cls = x.c.cls if x.c.is_pc else ""
+            toks.append({"name": x.name, "label": label[:2].upper() if not x.c.is_pc else nm[0][:2],
+                         "x": x.pos[0], "y": x.pos[1], "side": x.c.side, "cls": cls,
+                         "down": x.c.hp <= 0, "turn": x.name == turn, "hidden": x.c.has("hidden")})
+        cur = next((y for y in cbt.all if y.name == turn), None)
+        if reach is None and cur is not None and cur.c.is_pc and cur.move_left > 0 and cur.c.hp > 0:
+            reach = list(cbt.reachable(cur))
+        self.show(grid={"rows": ["".join(r) for r in g.rows], "title": g.title, "tokens": toks,
+                        "reach": reach or []})
 
     def set_map(self, places: dict, paths: list):
         with self.lock:
@@ -479,12 +501,17 @@ class Table:
         return {"success": ok, "passes": passes, "results": results}
 
     # ------------------------------------------------------------ combat
-    def run_combat(self, foes: list, surprise=None, foe_band="near", narrator=None) -> dict:
+    def run_combat(self, foes: list, surprise=None, foe_band="near", narrator=None, grid=None,
+                   party_start=None, foe_start=None) -> dict:
         """Run a whole fight on the controllers. narrator(event_text) lets the DM add colour
         between rounds (optional). Returns {'outcome', 'log'}."""
         heroes = [p.hero for p in self.players]
-        self.combat = cbt = Combat(heroes, foes, log=lambda s: None, foe_band=foe_band, surprise=surprise)
-        self.show(phase="combat", choices=[], votes=[])
+        self.combat = cbt = Combat(heroes, foes, log=lambda s: None, foe_band=foe_band, surprise=surprise,
+                                   grid=grid, party_start=party_start, foe_start=foe_start)
+        self.show(phase="combat", choices=[], votes=[], grid=None)
+        if grid is not None:
+            self.refresh_party()
+            self.host("[MAP]\n" + grid.describe() + ("\n(" + "; ".join(grid.notes) + ")" if grid.notes else ""))
         self.banner("ROLL FOR INITIATIVE!", (255, 120, 110))
         # everyone rolls initiative on their handheld at once
         seqs = {p.mac: self.hub.screen(p.mac, hh.DICE, "INITIATIVE", f"d20 {p.hero.mod('dex'):+d}",
@@ -533,7 +560,7 @@ class Table:
                     continue
                 p.hero.remove(cond)
         self.combat = None
-        self.show(phase="play", foes=[], order=[], turn="")
+        self.show(phase="play", foes=[], order=[], turn="", grid=None)
         self.refresh_party()
         return {"outcome": outcome, "log": log,
                 "party": {p.name: p.hero.status() for p in self.players},
@@ -546,13 +573,21 @@ class Table:
             if x.name not in line:
                 continue
             c = x.c
+            where = ""
+            if cbt.grid is not None and x.pos:
+                from .battlemap import LEGEND
+                near = {LEGEND[cbt.grid.at(x.pos[0] + dx, x.pos[1] + dy)] for dx in (-1, 0, 1) for dy in (-1, 0, 1)
+                        if cbt.grid.inside(x.pos[0] + dx, x.pos[1] + dy)} - {"floor"}
+                where = f" at {cbt.square(x.pos)}" + (f" near {', '.join(sorted(near))}" if near else "")
+                if cbt.grid.at(*x.pos) in "~:":
+                    where += f", standing in {LEGEND[cbt.grid.at(*x.pos)]}"
             if c.is_pc:
                 gear = ", ".join(a.name.lower() for a in c.attacks)
-                bits.append(f"{c.name}: {c.species} {c.cls.lower()} ({gear}), {health_word(c)}")
+                bits.append(f"{c.name}: {c.species} {c.cls.lower()} ({gear}), {health_word(c)}{where}")
             else:
                 d = getattr(c, "data", {})
                 kind = f"{d.get('size', '')} {d.get('type', '')}".strip().lower()
-                bits.append(f"{c.name}: a {getattr(c, 'key', c.name)} ({kind}), now {health_word(c)}")
+                bits.append(f"{c.name}: a {getattr(c, 'key', c.name)} ({kind}), now {health_word(c)}{where}")
         return "; ".join(bits)
 
     def _flush(self, cbt, start):
@@ -582,6 +617,62 @@ class Table:
                 else:
                     self.sleep(1.1)
 
+    def pick_square(self, p, x):
+        """Move menu: suggested spots, or any square by column letter and row number."""
+        from .battlemap import COLS
+        cbt = self.combat
+        sug = cbt.move_suggestions(x)
+        labels = [lab for lab, _ in sug] + ["Pick a square...", "Cancel"]
+        j = self.menu(p, "MOVE WHERE?", labels, timeout=60)
+        if j is None or j == len(labels) - 1:
+            return None
+        if j < len(sug):
+            return sug[j][1]
+        g = cbt.grid
+        letters = COLS[:g.w]
+        self.show(prompt=f"{p.first}: pick a column, then a row")
+        seq = self.hub.screen(p.mac, hh.LETTERS, "COLUMN?", letters, hh.BLIP, hh.FLAG_LOCK)
+        got = self._collect({p.mac: seq}, lambda v: True, 45, interruptible=False)
+        col = got.get(p.mac)
+        if col is None or chr(col) not in letters:
+            return None
+        seq = self.hub.screen(p.mac, hh.NUMBER, f"ROW? (col {chr(col)})", "Row number", hh.BLIP,
+                              hh.FLAG_LOCK, 1, g.h)
+        got = self._collect({p.mac: seq}, lambda v: True, 45, interruptible=False)
+        row = got.get(p.mac)
+        self.show(prompt="")
+        if row is None or not 1 <= row <= g.h:
+            return None
+        dest = (letters.index(chr(col)), row - 1)
+        reach = cbt.reachable(x)
+        if dest not in reach:      # too far or blocked: go as close as possible
+            if not reach:
+                return None
+            dest = min(reach, key=lambda q: (g.dist(q, dest), reach[q]))
+        return dest
+
+    def combat_question(self, p):
+        """A player asks the DM something mid-fight: the host types it, the DM answers on the TV."""
+        self.show(asks=[p.first], prompt=f"{p.first} has a question for the DM")
+        self.host(f"\n>>> {p.name} has a question (type it here):")
+        line = None
+        end = time.time() + 120
+        while line is None and time.time() < end and not self.quit:
+            line = self.pending_host()
+            if line is not None and not line.strip():
+                line = None
+            time.sleep(0.1)
+        self.show(asks=[], prompt="")
+        if not line:
+            return
+        self.show(thinking=True)
+        try:
+            answer = self.ask_dm(line.strip())
+        finally:
+            self.show(thinking=False)
+        if answer:
+            self.narrate(answer, "The DM")
+
     def hero_turn(self, x):
         p = next(pl for pl in self.players if pl.hero is x.c)
         cbt = self.combat
@@ -590,11 +681,15 @@ class Table:
         for p2 in self.players:
             if p2 is not p:
                 self.status_screen(p2, f"{p.first}'s turn")
-        for _ in range(6):
+        for _ in range(10):
             if cbt.over:
                 break
             opts = cbt.options(x)
+            if self.ask_dm:
+                opts.insert(len(opts) - 1, ("? Ask the DM", {"do": "ask"}))
             labels = [o[0] for o in opts]
+            if cbt.grid is not None:
+                self.publish_grid(x.name)
             i = self.menu(p, f"{p.first.upper()}'S TURN", labels, buzz=hh.BLIP, timeout=90)
             if i is None:
                 self.tv_log(f"{p.first} hesitates.")
@@ -602,6 +697,18 @@ class Table:
             label, act = opts[i]
             if act["do"] == "end":
                 break
+            if act["do"] == "ask":
+                self.combat_question(p)
+                continue
+            if act["do"] == "move" and act.get("to") == "grid":
+                dest = self.pick_square(p, x)
+                if dest is None:
+                    continue
+                before = len(cbt.lines)
+                cbt.act(x, dict(act, dest=dest))
+                self._flush(cbt, before)
+                self.refresh_party(turn=x.name)
+                continue
             targets = cbt.targets_for(x, act)
             chosen = []
             if act["do"] in ("attack", "cast", "divine spark", "spiritual weapon", "help"):
@@ -640,9 +747,9 @@ class Table:
             cbt.act(x, act, chosen, forced=forced)
             self._flush(cbt, before)
             self.refresh_party(turn=x.name)
-            if not x.action and not x.bonus:
+            if not x.action and not x.bonus and x.move_left <= 0:
                 break
-            if not x.action and not any(o[1]["do"] not in ("end", "move") for o in cbt.options(x)):
+            if not x.action and not any(o[1]["do"] not in ("end",) for o in cbt.options(x)):
                 break
         self.show(prompt="")
         self.status_screen(p, "Turn over")

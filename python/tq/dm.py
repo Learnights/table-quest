@@ -57,7 +57,20 @@ TOOLS = [
          "monsters": {"type": "array", "items": {"type": "object", "properties": {
              "srd": {"type": "string"}, "count": {"type": "integer"}, "name": {"type": "string"}}, "required": ["srd"]}},
          "surprise": {"type": "string", "enum": ["none", "party", "foes"], "description": "Who is surprised."},
-         "distance": {"type": "string", "enum": ["engaged", "near", "far"]}}}},
+         "distance": {"type": "string", "enum": ["engaged", "near", "far"]},
+         "map": {"type": "object", "description": (
+             "The battlefield, drawn as rows of characters, one per 5-ft square (8-20 wide, 6-12 tall). "
+             "Legend: . floor  # wall  o pillar/boulder (blocks, gives 3/4 cover)  T tree (blocks, 3/4 cover)  "
+             "= low wall/crates/barrels (difficult, half cover)  ~ shallow water (difficult)  : rubble/mud "
+             "(difficult)  + open door. Squares are named like A1 (column letter, row number; A1 top-left). "
+             "Make it match the scene: walls of a room or cave, cover to hide behind, a few hazards. "
+             "Give starting squares for the party and the monsters (in the order of the monster list)."),
+             "properties": {
+                 "title": {"type": "string"},
+                 "rows": {"type": "array", "items": {"type": "string"}},
+                 "party_start": {"type": "array", "items": {"type": "string"}},
+                 "foe_start": {"type": "array", "items": {"type": "string"}}},
+             "required": ["rows"]}}}},
     {"name": "reveal_secret", "description": "Mark a campaign secret as found. Call this BEFORE narrating it. Only when the party earned it.",
      "input_schema": {"type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"]}},
     {"name": "complete_goal", "description": "Mark a scene goal as done.",
@@ -126,8 +139,10 @@ DICE AND RULES
   start_combat. The engine knows the full rules and the heroes' bonuses.
 - DCs: 10 easy, 13 medium, 15 hard, 18 very hard. Use the campaign's DCs when given.
 - Only call for a roll when failure is interesting. Let good ideas simply work.
-- Combat: call start_combat with the campaign encounter id when a fight starts. The engine runs
-  every turn with the players; you get the outcome and a log. Then narrate the aftermath.
+- Combat: call start_combat with the campaign encounter id when a fight starts, and ALWAYS include a
+  map of the battlefield that fits the scene (see the tool). The TV shows it with A1-style grid labels;
+  the engine handles movement, reach, line of sight and cover. Before calling it, narrate the set-up
+  in a sentence or two. Afterwards you get the outcome and a log: narrate the aftermath.
   If the party is all knocked out, decide what happens (captured, rescued...), don't just end.
 - Out of combat damage or healing: damage / heal tools. Rests: rest tool.
 
@@ -180,9 +195,10 @@ def party_sheet(table: Table) -> str:
 class Tools:
     """Runs DM tool calls on the table, the engine and the campaign state."""
 
-    def __init__(self, table: Table, c: Campaign, state: CampaignState):
+    def __init__(self, table: Table, c: Campaign, state: CampaignState, use_grid: bool = True):
         self.t, self.c, self.s = table, c, state
         self.ended = None
+        self.use_grid = use_grid
 
     def run(self, name: str, args: dict) -> str:
         fn = getattr(self, "t_" + name, None)
@@ -248,7 +264,7 @@ class Tools:
         r = self.t.save(self._who(character), ability, int(dc))
         return {"success": r.success, "text": r.text}
 
-    def t_start_combat(self, encounter=None, monsters=None, surprise="none", distance="near"):
+    def t_start_combat(self, encounter=None, monsters=None, surprise="none", distance="near", map=None):
         if encounter:
             foes = self.c.monsters_for(encounter)
             if encounter not in self.s.fought:
@@ -265,7 +281,14 @@ class Tools:
         if not foes:
             return "No monsters given."
         sur = None if surprise in (None, "none") else {surprise}
-        r = self.t.run_combat(foes, surprise=sur, foe_band=distance or "near")
+        grid = None
+        if self.use_grid:
+            from .battlemap import Grid
+            if map is None and encounter:
+                map = (self.c.encounter(encounter)[1] or {}).get("map")
+            grid = Grid.from_spec(map or {"title": self.c.scene(self.s.scene).get("title", "") if self.s.scene else ""})
+        r = self.t.run_combat(foes, surprise=sur, foe_band=distance or "near", grid=grid,
+                              party_start=(map or {}).get("party_start"), foe_start=(map or {}).get("foe_start"))
         log = r["log"]
         if len(log) > 40:
             log = log[:5] + ["..."] + log[-30:]
@@ -358,17 +381,37 @@ def _block(b) -> dict:
 
 class ClaudeDM:
     def __init__(self, table: Table, c: Campaign, state: CampaignState, model: str = MODEL, log=print,
-                 client=None):
+                 client=None, use_grid: bool = True):
         if client is None:
             import anthropic
             client = anthropic.Anthropic()
         self.client = client
         self.model = model
         self.t, self.c, self.s = table, c, state
-        self.tools = Tools(table, c, state)
+        self.tools = Tools(table, c, state, use_grid)
         self.messages: list = []
         self.log = log
         self.usage = {"in": 0, "out": 0, "cached": 0}
+        table.ask_dm = self.quick_answer
+
+    def quick_answer(self, question: str) -> str:
+        """Answer a question asked mid-fight, from the battlefield as it is now (no tools, short)."""
+        cbt = self.t.combat
+        field = cbt.summary() if cbt else ""
+        if cbt is not None and cbt.grid is not None:
+            field = cbt.grid.describe() + "\n" + field
+        prompt = ("(A player asks a question in the middle of a fight. Answer as the DM in 1-3 short sentences, "
+                  "only with what the characters can see or know. Don't decide any rolls.)\n"
+                  f"Battlefield now:\n{field}\nQuestion: {question}")
+        try:
+            r = self.client.messages.create(model=self.model, max_tokens=300, system=self.system(),
+                                            messages=[{"role": "user", "content": prompt}])
+        except Exception as e:
+            self.t.host(f"[API] {type(e).__name__}: {e}")
+            return ""
+        self.usage["in"] += r.usage.input_tokens
+        self.usage["out"] += r.usage.output_tokens
+        return "".join(getattr(b, "text", "") for b in r.content if getattr(b, "type", "") == "text").strip()
 
     def system(self):
         return [{"type": "text", "text": RULES + "\n\nCAMPAIGN BOOK\n" + campaign_book(self.c),
@@ -482,12 +525,23 @@ class ClaudeDM:
                 f"The choices you offered were interrupted; answer briefly with narrate, then offer choices again.")
 
 
+SAMPLE_MAPS = [
+    {"title": "Storeroom", "rows": ["##############", "#....=...=...#", "#.o.........o#", "#....::......#",
+                                    "#............#", "#..=......=..#", "######++######"],
+     "party_start": ["G6", "H6", "F6", "I6", "E6", "J6"], "foe_start": ["C2", "L2", "G2", "D3", "K3"]},
+    {"title": "Tide pools", "rows": ["................", "..~~~~....::....", ".~~~~~~.....o...", "..~~~~..T.......",
+                                     "......=.....~~~.", "..o.........~~~.", "................"],
+     "party_start": ["A7", "B7", "A6", "C7", "B6", "C6"], "foe_start": ["N1", "O2", "M3", "P1", "N4"]},
+]
+
+
 class ScriptedDM:
     """Plays the campaign without Claude, using the same tools. For tests and offline demos."""
 
-    def __init__(self, table: Table, c: Campaign, state: CampaignState, log=print):
+    def __init__(self, table: Table, c: Campaign, state: CampaignState, log=print, use_grid: bool = True):
         self.t, self.c, self.s = table, c, state
-        self.tools = Tools(table, c, state)
+        self.tools = Tools(table, c, state, use_grid)
+        table.ask_dm = lambda q: f"The DM considers '{q}' and nods: you'll have to find out."
 
     def call(self, name, **kw):
         try:
@@ -517,7 +571,7 @@ class ScriptedDM:
                     self.call("narrate", text=sec["text"])
             for e in sc.get("encounters", []) or []:
                 if random.random() < 0.6:
-                    self.call("start_combat", encounter=e["id"])
+                    self.call("start_combat", encounter=e["id"], map=SAMPLE_MAPS[len(self.s.fought) % 2])
                     if all(p.hero.hp <= 0 for p in self.t.players):
                         self.call("narrate", text="Darkness... you wake later, bruised but alive.")
                         for p in self.t.players:
