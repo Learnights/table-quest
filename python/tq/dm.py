@@ -532,10 +532,10 @@ class ScriptedDM:
                     else:
                         self.call("reveal_secret", id=x["requires"])
             exits = [x for x in self.s.exits(self.c) if x["open"]]
-            labels = [short(x["label"]) for x in exits] or ["Onward"]
+            labels = [x["label"] for x in exits] or ["Onward"]
             r = json.loads(self.call("offer_choices", prompt="Where now?", options=labels))
             pick = r.get("majority")
-            nxt = [x["to"] for x in exits if short(x["label"]) == pick]
+            nxt = [x["to"] for x in exits if x["label"] == pick]
             fwd = [x["to"] for x in exits if x["to"] not in self.s.visited]
             scene = (nxt[0] if nxt and (nxt[0] not in self.s.visited or not fwd) else (fwd[0] if fwd else (nxt or [None])[0]))
         self.call("end_adventure", outcome="success", epilogue=self.c.data.get("endings", {}).get("success", "The end."))
