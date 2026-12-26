@@ -22,8 +22,8 @@ OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "python", "
 
 ATTACK = re.compile(
     r"_(Melee|Ranged|Melee or Ranged) Attack Roll:_ \+(\d+)(?:, reach (\d+) ft\.)?"
-    r"(?:,? or)?(?:,? range (\d+)/(\d+) ft\.)?.*?_Hit:_ \d+ \(([0-9d +−-]+)\) (\w+) damage"
-    r"(?:,? plus \d+ \(([0-9d +−-]+)\) (\w+) damage)?", re.S)
+    r"(?:,? or)?(?:,? range (\d+)/(\d+) ft\.)?.*?_Hit(?::_|_:) (\d+)(?: \(([0-9d +−-]+)\))? (\w+) damage"
+    r"(?:,? plus (\d+)(?: \(([0-9d +−-]+)\))? (\w+) damage)?", re.S)
 SAVE = re.compile(r"_(Strength|Dexterity|Constitution|Intelligence|Wisdom|Charisma) Saving Throw:_ DC (\d+)")
 DMG = re.compile(r"\d+ \(([0-9d +−-]+)\) (\w+) damage")
 ABIL = {"Strength": "str", "Dexterity": "dex", "Constitution": "con", "Intelligence": "int",
@@ -39,7 +39,10 @@ def parse_action(a: dict) -> dict:
     out = {"name": a["name"], "text": a["desc"]}
     m = ATTACK.search(a["desc"])
     if m:
-        kind, hit, reach, rn, rl, dmg, dtype, xdmg, xtype = m.groups()
+        kind, hit, reach, rn, rl, flat, dmg, dtype, xflat, xdmg, xtype = m.groups()
+        dmg = dmg or flat               # tiny creatures: "1 Piercing damage", no dice
+        if xtype:
+            xdmg = xdmg or xflat
         out["attack"] = {
             "to_hit": int(hit), "damage": dice(dmg), "dtype": dtype.lower(),
             "reach": int(reach) if reach else (0 if kind == "Ranged" else 5),

@@ -57,7 +57,7 @@ def can_cast(c: Character, name: str) -> tuple:
 
 
 def cast(c: Character, name: str, targets: list, slot: int | None = None, forced: list | None = None,
-         allies_near: dict | None = None) -> Result:
+         allies_near: dict | None = None, cover: dict | None = None) -> Result:
     """Cast a spell. targets: creatures (may be empty for self spells). forced: natural d20s the
     players rolled on their handhelds, used in order for attack rolls."""
     s = srd.spell(name)
@@ -73,6 +73,7 @@ def cast(c: Character, name: str, targets: list, slot: int | None = None, forced
     up = max(0, used - lv) if lv else 0
     forced = list(forced or [])
     allies_near = allies_near or {}
+    cover = cover or {}
     key = s["name"]
     text = f"{c.name} casts {key}" + (f" (level {used} slot)" if lv and used != lv else "") + ". "
     dc, atk = c.spell_dc, c.spell_attack
@@ -83,7 +84,7 @@ def cast(c: Character, name: str, targets: list, slot: int | None = None, forced
         a = Attack(name=key, to_hit=atk, damage=dmg, dtype=dtype, reach=0 if ranged else 5,
                    range=(120, 120) if ranged else None, spell=True, ability=c.spell_ability)
         r = resolve_attack(c, target, a, forced=forced.pop(0) if forced else None,
-                           allies_near_target=allies_near.get(id(target), 0))
+                           allies_near_target=allies_near.get(id(target), 0), cover=cover.get(id(target), 0))
         if not r.success and lv == 0 and c.subclass == "Evoker":   # Potent Cantrip
             half = roll(dmg).total // 2
             if half:

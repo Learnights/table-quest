@@ -94,6 +94,10 @@ def monster(name: str, label: str = "") -> Monster:
                 m.expertise.add(sk)
             else:
                 m.skill_profs.add(sk)
+    if not m.attacks:          # never leave a monster with nothing to do
+        b = mod(m.scores["str"])
+        m.attacks.append(Attack(name="Strike", to_hit=b + m.prof, damage=f"1{b:+d}" if b else "1",
+                                dtype="bludgeoning", reach=5))
     m.data = d   # full stat block, for the DM
     return m
 

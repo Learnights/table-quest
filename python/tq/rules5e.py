@@ -530,7 +530,7 @@ def attack_mode(attacker: Creature, target: Creature, attack: Attack, allies_nea
 
 
 def resolve_attack(attacker: Creature, target: Creature, attack: Attack, *, allies_near_target=0,
-                   adv=False, dis=False, forced=None, sneak_ok=None, within_5ft=True) -> Result:
+                   adv=False, dis=False, forced=None, sneak_ok=None, within_5ft=True, cover=0) -> Result:
     """One attack roll and its damage, applied to the target."""
     adv, dis, why = attack_mode(attacker, target, attack, allies_near_target, adv, dis)
     vex = target.conditions.get("vexed by")
@@ -544,15 +544,16 @@ def resolve_attack(attacker: Creature, target: Creature, attack: Attack, *, alli
     r = d20(bonus, adv, dis, lucky="lucky" in attacker.traits, forced=forced)
     crit_on = 19 if "improved critical" in attacker.traits and not attack.spell else 20
     crit = r.natural >= crit_on
+    ac = target.current_ac() + cover
     if within_5ft and attack.melee and (target.has("paralyzed") or target.has("unconscious")):
-        if r.natural != 1 and r.total >= target.current_ac():
+        if r.natural != 1 and r.total >= ac:
             crit = True
-    hit = (r.natural != 1) and (crit or r.total >= target.current_ac())
+    hit = (r.natural != 1) and (crit or r.total >= ac)
     attacker.remove("hidden")
     mode = f" ({r.mode})" if r.mode else ""
     if not hit:
         text = (f"{attacker.name} attacks {target.name} with {attack.name}: "
-                f"{r.natural}{signed(r.bonus)} = {r.total} vs AC {target.current_ac()}{mode}. Miss!")
+                f"{r.natural}{signed(r.bonus)} = {r.total} vs AC {ac}{' (cover)' if cover else ''}{mode}. Miss!")
         if attack.mastery == "graze":
             g = max(0, attacker.mod(attack.ability))
             if g:
