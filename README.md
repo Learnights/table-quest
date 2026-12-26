@@ -103,3 +103,22 @@ The map is drawn from the places in your scenes; `map:` positions are optional.
 
 Tests: `python3 tests/sim_game_test.py` plays the whole adventure 6 times with pretend
 players, plus once with a pretend host using the console.
+
+## Rules engine (5e, 2024 rules)
+
+`python/tq/rules5e.py` (dice, checks, saves, attacks, conditions, death saves, weapon mastery,
+exhaustion), `spells.py` (casting), `combat.py` (initiative, turns, engaged/near/far positions,
+monster tactics) and `srd.py` (monsters, spells, weapons, six pre-made level 1-3 characters).
+Rules data in `python/tq/srd/` is rebuilt with `python3 tools/build_srd.py <SRD json folder>`.
+
+Tests: `python3 tests/combat_test.py` (400 random fights).
+
+## Legal
+
+This work includes material from the System Reference Document 5.2.1 ("SRD 5.2.1") by
+Wizards of the Coast LLC, available at https://www.dndbeyond.com/srd. The SRD 5.2.1 is
+licensed under the Creative Commons Attribution 4.0 International License, available at
+https://creativecommons.org/licenses/by/4.0/legalcode. The data was converted from the
+Markdown/JSON edition at https://github.com/JHerrin00/5.5e_SRD_5.2.1.
+
+Table Quest is unofficial and is compatible with fifth edition.
