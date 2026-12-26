@@ -344,6 +344,16 @@ class Tools:
         return "ended"
 
 
+def _block(b) -> dict:
+    """An API content block as a dict we can send back. Thinking blocks must go back unchanged
+    (text and signature), or the next request is rejected."""
+    d = b.model_dump(exclude_none=True) if hasattr(b, "model_dump") else dict(b)
+    t = d.get("type")
+    keep = {"text": ("type", "text"), "tool_use": ("type", "id", "name", "input"),
+            "thinking": ("type", "thinking", "signature"), "redacted_thinking": ("type", "data")}.get(t)
+    return {k: d[k] for k in keep if k in d} if keep else d
+
+
 class ClaudeDM:
     def __init__(self, table: Table, c: Campaign, state: CampaignState, model: str = MODEL, log=print,
                  client=None):
@@ -405,11 +415,19 @@ class ClaudeDM:
         t0 = time.time()
         for attempt in range(4):
             try:
-                resp = self.client.messages.create(model=self.model, max_tokens=1500, system=self.system(),
+                resp = self.client.messages.create(model=self.model, max_tokens=2000, system=self.system(),
                                                    tools=TOOLS, messages=self.messages)
                 break
-            except Exception as e:   # network hiccup or overload: wait and retry
-                self.t.host(f"[API] {type(e).__name__}: {e} (retrying)")
+            except Exception as e:
+                status = getattr(e, "status_code", None)
+                if status in (400, 401, 403, 404):    # a problem a retry can't fix
+                    self.t.host(f"[API] {type(e).__name__}: {e}")
+                    self.t.host("[API] This is a bug or a setup problem, not a network hiccup. "
+                                "Copy the lines above for Claude. Type /quit to stop.")
+                    self.t.show(thinking=False)
+                    self.tools.wait_host("Press Enter to try once more (or /quit).")
+                    return True
+                self.t.host(f"[API] {type(e).__name__}: {e} (retrying)")   # network hiccup or overload
                 time.sleep(2 + 3 * attempt)
         else:
             self.t.show(thinking=False)
@@ -422,8 +440,7 @@ class ClaudeDM:
         self.usage["out"] += u.output_tokens
         self.usage["cached"] += getattr(u, "cache_read_input_tokens", 0) or 0
         self.t.host(f"[DM {time.time() - t0:.1f}s, tokens in {u.input_tokens} out {u.output_tokens}]")
-        content = [b.model_dump() if hasattr(b, "model_dump") else b for b in resp.content]
-        content = [{k: v for k, v in b.items() if k in ("type", "text", "id", "name", "input")} for b in content]
+        content = [_block(b) for b in resp.content]
         self.messages.append({"role": "assistant", "content": content})
         results, called = [], False
         for b in content:

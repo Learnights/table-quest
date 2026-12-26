@@ -8,7 +8,7 @@ from tq.simhub import SimHub
 from tq.dm import ClaudeDM
 
 class Block(dict):
-    def model_dump(self): return dict(self)
+    def model_dump(self, **kw): return dict(self)
 
 class Usage: input_tokens = 100; output_tokens = 50; cache_read_input_tokens = 0
 
@@ -23,7 +23,8 @@ def tu(name, **inp):
 
 SCRIPT = [
     [tu("narrate", text="Fog rolls in over Saltmere.", title="The Drowned Lantern"), tu("move_to_scene", scene="docks")],
-    [{"type": "text", "text": "Dell waves you over."}, tu("offer_choices", prompt="What now?", options=["Talk to Dell", "Watch Tobin"])],
+    [{"type": "thinking", "thinking": "The party should meet Dell first.", "signature": "SIG123"},
+     {"type": "text", "text": "Dell waves you over."}, tu("offer_choices", prompt="What now?", options=["Talk to Dell", "Watch Tobin"])],
     [tu("ability_check", character="Bren", skill="insight", dc=13, reason="Tobin's story")],
     [tu("reveal_secret", id="tobin_spy"), tu("note", text="Party suspects Tobin."), tu("move_to_scene", scene="lighthouse")],
     [tu("start_combat", encounter="bandits", surprise="foes")],
@@ -45,6 +46,11 @@ class FakeMessages:
                     got = {b["tool_use_id"] for b in nxt if isinstance(b, dict) and b.get("type") == "tool_result"}
                     assert ids == got, (ids, got)
         assert msgs[0]["role"] == "user"
+        for m in msgs:
+            if m["role"] == "assistant":
+                for b in m["content"]:
+                    if b["type"] == "thinking":
+                        assert b.get("thinking") and b.get("signature") == "SIG123", b
         self.calls.append(kw)
         step = len(self.calls) - 1
         return Resp(SCRIPT[step] if step < len(SCRIPT) else [tu("end_adventure", outcome="success", epilogue="x")])
