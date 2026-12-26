@@ -1,0 +1,278 @@
+# ============================================================================
+# TABLE QUEST campaign file (5e, 2024 rules)
+#
+# The DM (Claude, or you) runs the game from this. Players never see it.
+# A SCENE is a place or situation. Each has:
+#   read_aloud  what the players hear on arrival (the DM may rephrase)
+#   dm_notes    background only the DM knows
+#   goals       what the party is trying to do here; done_when says how
+#   secrets     hidden things; found_by is how they can be found (a check, a
+#               question, an action). The DM only reveals them when earned.
+#   npcs        who is here (keys into the npcs section)
+#   encounters  possible fights: SRD monster names, when they start, tactics,
+#               and how a clever party might avoid them
+#   exits       where the party can go; requires = a goal or secret id first
+#   treasure    what can be found
+# ============================================================================
+title: The Drowned Lantern
+subtitle: A one-shot for 3-6 level 2 heroes
+level: 2
+length: 2-3 hours
+tone: >
+  Coastal mystery with a creeping, salt-and-fog dread. Grounded, a little grim,
+  with warm moments among the villagers. Teens and adults.
+
+premise: >
+  For forty years Old Wenna Hask has kept the Saltmere lighthouse lit. Three nights
+  ago it went dark, and Wenna vanished. The truth: a smuggler crew under Captain
+  Isolde Rusk has been using dark nights to land contraband in the sea caves below
+  the lighthouse. But Rusk's crew found something worse in the caves: a drowned
+  shrine to a forgotten sea power, tended by a cult that wants the light out for
+  good, so ships wreck on the rocks and the sea gets its offering. The cult took
+  Wenna to drown her on the next high tide (tonight, at midnight). Rusk's crew is
+  terrified of the cult and would make a deal to get rid of it.
+
+intro: >
+  Fog rolls off the grey water as you reach Saltmere, a fishing village of crooked
+  cottages and tarred nets. On the headland above it the lighthouse stands black
+  and silent. The harbormaster said in his letter that the keeper has been missing
+  three days, and that two fishing boats have already broken on the rocks.
+  He is offering fifty gold to bring Wenna home and the light back on.
+
+start: docks
+
+npcs:
+  dell:
+    name: Harbormaster Dell Marrow
+    role: Hired the party. Nervous, honest, overworked.
+    wants: The light back on before more boats wreck.
+    knows: Wenna went up to the lighthouse three nights ago and never came down. Her cottage is on the cliff path.
+    voice: Talks fast, apologises a lot.
+  ana:
+    name: Ana Brine
+    role: Young fisher whose brother's boat wrecked.
+    wants: Someone to pay for her brother's broken leg.
+    knows: She saw lantern lights moving low on the water near the cliffs on dark nights, "like someone signalling from the caves."
+    voice: Angry, blunt, softens if treated kindly.
+  tobin:
+    name: Tobin Fenn
+    role: Friendly dockhand who offers to help. Secretly Rusk's lookout.
+    wants: To steer the party away from the caves and report back to Rusk.
+    knows: Everything about the smuggling. Nothing about what the cult plans for Wenna.
+    secret: Works for Captain Rusk. If caught he begs, and can be turned into a guide.
+    voice: Easy smile, too eager.
+  wenna:
+    name: Old Wenna Hask
+    role: The missing lighthouse keeper.
+    wants: To get the light back on. She knows the lantern's lens was stolen.
+    knows: The cult call their god "the Hollow Tide". Their leader is Brother Calloway, a former priest from the mainland.
+    voice: Tough as old rope, dry humour.
+  rusk:
+    name: Captain Isolde Rusk
+    role: Smuggler captain. Ruthless but practical.
+    wants: The cult gone so her crew can use the caves again. Her cargo kept secret.
+    knows: The cult meet in the drowned shrine at the back of the caves. There are "things that used to be sailors" down there.
+    stats: Bandit Captain
+    voice: Cool, clipped, amused by heroes.
+  calloway:
+    name: Brother Calloway
+    role: Cult leader.
+    wants: Wenna drowned at midnight high tide; the light dark forever.
+    knows: The stolen lens is on his altar.
+    stats: Cultist Fanatic
+    voice: Gentle, sorrowful, completely certain.
+
+scenes:
+  docks:
+    title: Saltmere Docks
+    place: Saltmere
+    read_aloud: >
+      Gulls cry over the harbour. A few fishers mend nets in silence and watch you
+      come. Harbormaster Dell hurries down the pier, wiping his hands. Behind him a
+      young woman with a bandaged hand glares at the water, and a cheerful dockhand
+      waves as if you were old friends.
+    dm_notes: >
+      Let the party talk to the villagers. Tobin will offer to show them the way to
+      the lighthouse by the long road (to keep them from the cliff path and the caves).
+    npcs: [dell, ana, tobin]
+    goals:
+      - id: learn
+        text: Find out what happened to Wenna and the light.
+        done_when: The party has talked to Dell or Ana and knows Wenna went up to the lighthouse.
+    secrets:
+      - id: tobin_spy
+        text: Tobin is lying; he keeps glancing at the cliffs and his boots are wet with sea-cave mud.
+        found_by: Wisdom (Insight) DC 13 while talking to him, or Perception DC 15 noticing his boots.
+      - id: lights
+        text: Ana saw signal lights near the base of the cliffs on dark nights.
+        found_by: Asking Ana about the wrecks, or Persuasion DC 10 if they were rude to her.
+    exits:
+      - to: cottage
+        label: Cliff path to Wenna's cottage
+      - to: lighthouse
+        label: Long road to the lighthouse
+
+  cottage:
+    title: Wenna's Cottage
+    place: Cliff Cottage
+    read_aloud: >
+      A low stone cottage clings to the cliff, door banging in the wind. Inside, a
+      cold hearth, a kettle on its side, and a chair knocked over. Someone left in a hurry,
+      or was taken.
+    dm_notes: Wenna was grabbed here by cultists on her way back for her spare lens oil.
+    goals:
+      - id: search_cottage
+        text: Search the cottage for clues.
+        done_when: The party searches it.
+    secrets:
+      - id: journal
+        text: >
+          Wenna's journal. Last entries: "Singing under the rocks again." "Lens is gone from
+          the lamp room. Who'd steal a lens?" "Going down to the cellar door to look."
+        found_by: Investigation DC 10, or simply searching the desk.
+      - id: cellar_key
+        text: A heavy iron key on a nail behind the door, tag reads "LH cellar".
+        found_by: Perception DC 12 or Investigation DC 12.
+      - id: struggle
+        text: Wet sandy footprints of several people and a dropped cultist's medallion shaped like a hollow circle.
+        found_by: Survival DC 12 or Investigation DC 14.
+    exits:
+      - to: lighthouse
+        label: Up to the lighthouse
+      - to: docks
+        label: Back to the docks
+
+  lighthouse:
+    title: The Dark Lighthouse
+    place: Lighthouse
+    read_aloud: >
+      The lighthouse door hangs open. Spiral stairs climb into darkness. At the top, the
+      great lamp is cold, and the brass cradle that should hold its lens is empty.
+      Somewhere below your feet, you hear muffled voices.
+    dm_notes: >
+      Three of Rusk's bandits are in the storeroom at the base, moving crates down to the
+      cellar trapdoor. If Tobin came with the party, he tries to warn them.
+    npcs: [tobin]
+    goals:
+      - id: check_lamp
+        text: Find out why the light is out.
+        done_when: The party climbs to the lamp room and sees the lens is missing.
+    secrets:
+      - id: trapdoor
+        text: A trapdoor in the storeroom floor, locked, with fresh rope marks; it leads down into the sea caves.
+        found_by: Investigation DC 12, following the bandits, or the cellar key.
+      - id: crates
+        text: The crates hold smuggled brandy and silk (worth 80 gp), not anything sinister.
+        found_by: Opening a crate.
+    encounters:
+      - id: bandits
+        monsters:
+          - {srd: Bandit, count: 3}
+        trigger: The party enters the storeroom openly or is spotted.
+        tactics: They'd rather run down the trapdoor than die. If two fall, the rest surrender.
+        avoid: Stealth past them, talk (Deception or Intimidation DC 13), or mention Rusk.
+    exits:
+      - to: caves
+        label: Down the trapdoor
+        requires: trapdoor
+      - to: cottage
+        label: Back down the path
+
+  caves:
+    title: The Sea Caves
+    place: Sea Caves
+    read_aloud: >
+      Cold seawater swirls around your ankles. The cave walls glitter with wet stone, and
+      the tide is coming in. Crates and a small boat are tucked on a ledge: a smugglers'
+      landing. Deeper in, a low chant echoes off the rock.
+    dm_notes: >
+      Captain Rusk and two bandits are here, nervous. Rusk will deal if approached: she
+      tells them about the shrine in exchange for leaving her cargo alone. Giant crabs
+      lurk in the tide pools between here and the shrine.
+    npcs: [rusk]
+    goals:
+      - id: reach_shrine
+        text: Find a way through to the chanting.
+        done_when: The party gets past the tide pools.
+      - id: deal_rusk
+        text: (Optional) Make a deal with Captain Rusk.
+        done_when: Rusk agrees to help or to stay out of the way.
+    secrets:
+      - id: rusk_info
+        text: Rusk tells them the cult has "drowned men" (ghouls) and that the leader keeps something shiny on the altar.
+        found_by: Making a deal with Rusk, or Intimidation DC 15.
+      - id: tide_path
+        text: A dry ledge high on the wall avoids the crab pools entirely.
+        found_by: Perception DC 13, Athletics DC 12 to climb it, or Rusk showing them.
+    encounters:
+      - id: crabs
+        monsters:
+          - {srd: Giant Crab, count: 3}
+        trigger: Wading through the tide pools.
+        tactics: They grab and pinch, then scuttle back into the water when hurt.
+        avoid: The high ledge (tide_path).
+      - id: smugglers
+        monsters:
+          - {srd: Bandit Captain, name: Captain Rusk}
+          - {srd: Bandit, count: 2}
+        trigger: Only if the party attacks the smugglers or threatens the cargo.
+        tactics: Rusk fights smart and retreats by boat if losing.
+    exits:
+      - to: shrine
+        label: Toward the chanting
+        requires: reach_shrine
+      - to: lighthouse
+        label: Back up the trapdoor
+
+  shrine:
+    title: The Drowned Shrine
+    place: Drowned Shrine
+    read_aloud: >
+      The cave opens into a flooded chamber lit by green candles. Barnacled pillars ring
+      a pool of black water. Robed figures chant around it. Chained to a pillar at the
+      water's edge, up to her waist and rising, is an old woman cursing them all.
+      On a stone altar behind them, something glass glints: the lighthouse lens.
+    dm_notes: >
+      Brother Calloway leads four cultists. Two ghouls (drowned sailors) wait under the
+      water and rise on his command in round 2. Wenna's chain can be broken (Athletics
+      DC 14) or unlocked (Sleight of Hand DC 13 with thieves' tools). The water rises:
+      if Wenna isn't freed by the end of round 5 she starts drowning.
+    npcs: [calloway, wenna]
+    goals:
+      - id: free_wenna
+        text: Free Wenna before the tide drowns her.
+        done_when: Wenna is unchained and out of the water.
+      - id: get_lens
+        text: Recover the lighthouse lens from the altar.
+        done_when: The party takes the lens.
+    secrets:
+      - id: calloway_doubt
+        text: Calloway was once a real priest; reminding him of who he was (Persuasion DC 16) makes him hesitate for a round.
+        found_by: Wenna telling them, or Religion/Insight DC 14.
+    encounters:
+      - id: cult
+        monsters:
+          - {srd: Cultist Fanatic, name: Brother Calloway}
+          - {srd: Cultist, count: 4}
+          - {srd: Ghoul, count: 2, note: rise from the pool in round 2}
+        trigger: The party is seen or interrupts the ritual.
+        tactics: Cultists swarm the nearest hero; Calloway casts from behind the pool.
+    treasure: The lens; Calloway's purse (25 gp); a silver hollow-circle medallion (15 gp).
+    exits:
+      - to: finale
+        label: Back to the lighthouse with the lens
+        requires: get_lens
+
+  finale:
+    title: Light on the Water
+    place: Lighthouse
+    read_aloud: >
+      You climb the spiral stairs one last time and set the great lens in its cradle.
+      Wenna strikes the flame. Light blooms out across the fog, and far out on the water
+      a ship's bell rings in answer.
+    dm_notes: Wrap up. Dell pays the 50 gp. Ana is grateful if the cult was stopped. Rusk may be a future contact.
+    ending: true
+
+endings:
+  success: The light burns again, Wenna is home, and the Hollow Tide goes hungry tonight.
+  failure: The light stays dark. Somewhere out in the fog, a ship strikes the rocks.
