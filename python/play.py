@@ -6,7 +6,7 @@ TABLE QUEST (5e) - Claude runs a campaign; players use the handhelds; the TV sho
     python3 play.py ../campaigns/other.yaml --level 3
     python3 play.py --sim 4 --scripted                no hardware, no Claude: a test run
     python3 play.py --sim 4                           pretend players, real Claude DM
-    python3 play.py --display 1 --full --voice
+    python3 play.py --display 1 --full --voice --voice-name "Zoe (Premium)"
 
 THE TERMINAL IS THE HOST CONSOLE (keep it on your laptop screen):
     type a player's question and press Enter      Claude answers it on the TV
@@ -40,7 +40,9 @@ def main():
     ap.add_argument("--scripted", action="store_true", help="scripted DM instead of Claude (testing)")
     ap.add_argument("--model", default=None, help="Claude model (default claude-sonnet-5-5)")
     ap.add_argument("--port")
-    ap.add_argument("--voice", action="store_true")
+    ap.add_argument("--voice", action="store_true", help="read narration aloud (Mac voice)")
+    ap.add_argument("--voice-name", default="", help='Mac voice, e.g. "Zoe (Premium)" (list them: say -v ?)')
+    ap.add_argument("--voice-rate", type=int, default=175, help="words per minute")
     ap.add_argument("--full", action="store_true")
     ap.add_argument("--display", type=int, default=0)
     ap.add_argument("--fast", type=float, default=1.0, help=argparse.SUPPRESS)
@@ -67,7 +69,7 @@ def main():
     voice = None
     if args.voice:
         from tq.voice import Voice
-        voice = Voice(True)
+        voice = Voice(True, rate=args.voice_rate, name=args.voice_name)
 
     host_print = lambda s: print(s, flush=True)
     table = Table(hub, voice=voice, pace=args.fast, log=lambda s: None, host_log=host_print)

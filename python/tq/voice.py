@@ -8,9 +8,10 @@ import threading
 
 
 class Voice:
-    def __init__(self, enabled: bool = False, rate: int = 175):
+    def __init__(self, enabled: bool = False, rate: int = 175, name: str = ""):
         self.enabled = enabled
         self.rate = rate
+        self.name = name
         self._proc = None
         self._thread = None
         self._engine = None
@@ -30,7 +31,8 @@ class Voice:
             return
         self.stop()
         if sys.platform == "darwin":
-            self._proc = subprocess.Popen(["say", "-r", str(self.rate), text])
+            cmd = ["say", "-r", str(self.rate)] + (["-v", self.name] if self.name else []) + [text]
+            self._proc = subprocess.Popen(cmd)
         elif self._engine:
             def run():
                 self._engine.say(text)
