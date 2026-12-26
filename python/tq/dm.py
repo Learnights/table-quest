@@ -182,12 +182,14 @@ def campaign_book(c: Campaign) -> str:
 
 
 def party_sheet(table: Table) -> str:
+    """Things that don't change during play. (Current HP etc. reach Claude through tool results;
+    the system prompt must stay identical all game or Claude's thinking blocks stop matching.)"""
     out = []
     for p in table.players:
         h = p.hero
         sk = ", ".join(f"{s} {h.skill_bonus(s):+d}" for s in sorted(h.skill_profs | h.expertise))
         sp = f" Spells: {', '.join(h.cantrips + h.spells)}." if h.spell_ability else ""
-        out.append(f"- {h.name}: level {h.level} {h.species} {h.cls}, AC {h.current_ac()}, HP {h.hp}/{h.max_hp}. "
+        out.append(f"- {h.name}: level {h.level} {h.species} {h.cls}, AC {h.ac}, max HP {h.max_hp}. "
                    f"Skills: {sk}. Attacks: {', '.join(a.name for a in h.attacks)}.{sp} {getattr(h, 'blurb', '')}")
     return "\n".join(out)
 
@@ -392,6 +394,7 @@ class ClaudeDM:
         self.messages: list = []
         self.log = log
         self.usage = {"in": 0, "out": 0, "cached": 0}
+        self._system = None
         table.ask_dm = self.quick_answer
 
     def quick_answer(self, question: str) -> str:
@@ -414,9 +417,25 @@ class ClaudeDM:
         return "".join(getattr(b, "text", "") for b in r.content if getattr(b, "type", "") == "text").strip()
 
     def system(self):
-        return [{"type": "text", "text": RULES + "\n\nCAMPAIGN BOOK\n" + campaign_book(self.c),
-                 "cache_control": {"type": "ephemeral"}},
-                {"type": "text", "text": "THE PARTY\n" + party_sheet(self.t)}]
+        """Built once and then never changed (thinking blocks are bound to the exact system prompt)."""
+        if self._system is None:
+            self._system = [{"type": "text", "text": RULES + "\n\nCAMPAIGN BOOK\n" + campaign_book(self.c)
+                             + "\n\nTHE PARTY (use party_status for current HP and conditions)\n" + party_sheet(self.t),
+                             "cache_control": {"type": "ephemeral"}}]
+        return self._system
+
+    def _outgoing(self) -> list:
+        """The conversation to send: thinking blocks are kept only in the latest assistant turn
+        (the API needs that one; older ones are dropped, which is allowed and saves tokens)."""
+        last = max((i for i, m in enumerate(self.messages) if m["role"] == "assistant"), default=-1)
+        out = []
+        for i, m in enumerate(self.messages):
+            if m["role"] == "assistant" and i != last and isinstance(m["content"], list):
+                kept = [b for b in m["content"] if b.get("type") not in ("thinking", "redacted_thinking")]
+                out.append({"role": "assistant", "content": kept or [{"type": "text", "text": "..."}]})
+            else:
+                out.append(m)
+        return out
 
     def run(self):
         first = (f"The players have chosen their heroes. Begin the adventure: read the intro, then move to the "
@@ -461,7 +480,7 @@ class ClaudeDM:
         for attempt in range(4):
             try:
                 resp = self.client.messages.create(model=self.model, max_tokens=2000, system=self.system(),
-                                                   tools=TOOLS, messages=self.messages)
+                                                   tools=TOOLS, messages=self._outgoing())
                 break
             except Exception as e:
                 status = getattr(e, "status_code", None)

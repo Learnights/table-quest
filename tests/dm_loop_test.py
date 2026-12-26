@@ -46,12 +46,17 @@ class FakeMessages:
                     got = {b["tool_use_id"] for b in nxt if isinstance(b, dict) and b.get("type") == "tool_result"}
                     assert ids == got, (ids, got)
         assert msgs[0]["role"] == "user"
-        for m in msgs:
+        # the system prompt must never change during a game (thinking blocks are bound to it)
+        if self.calls:
+            assert kw["system"] == self.calls[0]["system"], "system prompt changed mid-game"
+        last = max(i for i, m in enumerate(msgs) if m["role"] == "assistant") if any(m["role"] == "assistant" for m in msgs) else -1
+        for i, m in enumerate(msgs):
             if m["role"] == "assistant":
                 for b in m["content"]:
                     if b["type"] == "thinking":
+                        assert i == last, "an old thinking block was sent back"
                         assert b.get("thinking") and b.get("signature") == "SIG123", b
-        self.calls.append(kw)
+        self.calls.append(dict(kw, system=[dict(s) for s in kw["system"]]))
         step = len(self.calls) - 1
         return Resp(SCRIPT[step] if step < len(SCRIPT) else [tu("end_adventure", outcome="success", epilogue="x")])
 
