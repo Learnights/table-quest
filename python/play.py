@@ -5,6 +5,7 @@ TABLE QUEST (5e) - Claude runs a campaign; players use the handhelds; the TV sho
     python3 play.py                                   The Drowned Lantern, Claude as DM, hub plugged in
     python3 play.py ../campaigns/other.yaml --level 3
     python3 play.py --sim 4 --scripted                no hardware, no Claude: a test run
+    python3 play.py --flavor all                      Claude narrates every combat action (slower)
     python3 play.py --sim 4                           pretend players, real Claude DM
     python3 play.py --display 1 --full --voice --voice-name "Zoe (Premium)"
 
@@ -39,6 +40,8 @@ def main():
     ap.add_argument("--sim", type=int, metavar="N", help="pretend hub with N players")
     ap.add_argument("--scripted", action="store_true", help="scripted DM instead of Claude (testing)")
     ap.add_argument("--model", default=None, help="Claude model (default claude-sonnet-5-5)")
+    ap.add_argument("--flavor", choices=["key", "all", "off"], default="key",
+                    help="Claude-written combat narration: key moments (default), every action, or off")
     ap.add_argument("--port")
     ap.add_argument("--voice", action="store_true", help="read narration aloud (Mac voice)")
     ap.add_argument("--voice-name", default="", help='Mac voice, e.g. "Zoe (Premium)" (list them: say -v ?)')
@@ -73,6 +76,9 @@ def main():
 
     host_print = lambda s: print(s, flush=True)
     table = Table(hub, voice=voice, pace=args.fast, log=lambda s: None, host_log=host_print)
+    if args.flavor != "off" and os.environ.get("ANTHROPIC_API_KEY"):
+        from tq.flavor import Flavor
+        table.flavor = Flavor(args.flavor, tone=str(camp.data.get("tone", "")).strip(), log=host_print)
     places, paths = cp.layout(camp)
     table.set_map(places, paths)
     table.show(phase="title", title=camp.title, subtitle=camp.data.get("subtitle", ""))
@@ -155,6 +161,8 @@ def main():
     dm = dm_box.get("dm")
     if dm is not None and hasattr(dm, "usage"):
         print(f"Claude usage this game: {dm.usage}")
+    if table.flavor:
+        print(f"Combat narration usage: {table.flavor.used}")
 
 
 if __name__ == "__main__":

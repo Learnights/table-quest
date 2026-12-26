@@ -75,13 +75,14 @@ class Table:
         self.quit = False
         self.lock = threading.Lock()
         self.combat: Combat | None = None
+        self.flavor = None        # tq.flavor.Flavor: Claude-written combat narration
         self.v = {
             "phase": "title", "title": "", "subtitle": "", "text": "", "text_at": 0.0,
             "choices": [], "votes": [], "winner": -1, "prompt": "", "timer_end": 0.0,
             "party": [], "foes": [], "order": [], "turn": "", "round": 0,
             "dice": None, "banner": None, "log": deque(maxlen=6), "thinking": False,
             "asks": [], "map": {"places": {}, "paths": [], "visited": [], "place": "", "from": "", "at": 0.0},
-            "summary": [],
+            "summary": [], "mech": "",
         }
 
     # ------------------------------------------------------------ view (TV) helpers
@@ -161,7 +162,7 @@ class Table:
 
     def narrate(self, text: str, title: str | None = None, wait=True):
         text = text.strip()
-        kw = {"text": text, "choices": [], "votes": [], "winner": -1, "prompt": "", "thinking": False}
+        kw = {"text": text, "choices": [], "votes": [], "winner": -1, "prompt": "", "thinking": False, "mech": ""}
         if title:
             kw["title"] = title
         self.show(**kw)
@@ -513,16 +514,48 @@ class Table:
                 "party": {p.name: p.hero.status() for p in self.players},
                 "foes": {m.name: ("defeated" if m.hp <= 0 else f"{m.hp}/{m.max_hp} HP") for m in foes}}
 
+    def _context(self, cbt, line: str) -> str:
+        """Who is in this line: what they are, what they wield, how hurt they are now."""
+        bits = []
+        for x in cbt.all:
+            if x.name not in line:
+                continue
+            c = x.c
+            if c.is_pc:
+                gear = ", ".join(a.name.lower() for a in c.attacks)
+                bits.append(f"{c.name}: {c.species} {c.cls.lower()} ({gear}), {health_word(c)}")
+            else:
+                d = getattr(c, "data", {})
+                kind = f"{d.get('size', '')} {d.get('type', '')}".strip().lower()
+                bits.append(f"{c.name}: a {getattr(c, 'key', c.name)} ({kind}), now {health_word(c)}")
+        return "; ".join(bits)
+
     def _flush(self, cbt, start):
         for line in cbt.lines[start:]:
             if line.startswith("Initiative"):
                 continue
             self.tv_log(line)
-            self.show(text=line)
-            if "CRITS" in line or "drops to 0" in line or "defeated" in line:
-                self.sleep(1.6)
+            text = None
+            if self.flavor and self.flavor.wants(line):
+                self.show(prompt="...", thinking=False)
+                text = self.flavor.describe(line, self._context(cbt, line))
+                self.show(prompt="")
+            if text:
+                self.show(text=text, mech=line)
+                self.host(f"  ~ {text}")
+                if self.voice:
+                    self.voice.say(text)
+                self.go.clear()
+                self.sleep(max(2.0, len(text) / 30), skippable=True)
+                while self.voice and self.voice.busy() and not self.go.is_set():
+                    self.sleep(0.2)
+                self.go.clear()
             else:
-                self.sleep(1.1)
+                self.show(text=line, mech="")
+                if "CRITS" in line or "drops to 0" in line or "defeated" in line:
+                    self.sleep(1.6)
+                else:
+                    self.sleep(1.1)
 
     def hero_turn(self, x):
         p = next(pl for pl in self.players if pl.hero is x.c)

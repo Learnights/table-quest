@@ -106,6 +106,10 @@ HOW TO RUN THE GAME
   tool call is shown on the TV too, but prefer narrate.
 - Narration: vivid and concise. 1-5 sentences per narrate call, at most about 600 characters.
   Speak to the party ("you"). NPC lines in quotes, with the NPC's name as the title.
+- Style: concrete sensory detail (sound, smell, light, texture), strong specific verbs, the odd
+  surprising detail that makes a place feel real. Give NPCs distinct voices. Don't repeat the
+  same images or phrases; don't over-explain; end on something the players can act on.
+- When a player does something well, describe it so they feel clever or cool.
 - After narrating, almost always call offer_choices. Options are concrete actions of at most 18
   characters ("Search the desk", "Question Tobin", "Climb the stairs"). 2-5 options. Include ways
   to leave when it makes sense. Never offer an option that gives away a hidden secret.
@@ -276,6 +280,8 @@ class Tools:
             return f"No scene '{scene}'. Scenes: {', '.join(self.c.scenes)}"
         self.s.go(self.c, scene)
         sc = self.c.scene(scene)
+        if self.t.flavor:
+            self.t.flavor.place = f"{sc.get('title', scene)}: {str(sc.get('read_aloud', ''))[:200]}"
         self.t.move_to(sc.get("place") or sc.get("title", scene))
         self.t.show(title=sc.get("title", scene))
         self.t.host("\n" + self.s.dm_brief(self.c))

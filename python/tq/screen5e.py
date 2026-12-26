@@ -110,7 +110,9 @@ class Screen5e(Screen):
             cy = max(y + 6, box.y + 150)
             self.choices_v(v, box.x + 20, cy, box.w - 40, box.bottom - 8 - cy)
         else:
-            self.wrap(shown, self.f_text, INK, box.x + 20, y, box.w - 40, max_lines=7)
+            self.wrap(shown, self.f_text, INK, box.x + 20, y, box.w - 40, max_lines=6 if v.get("mech") else 7)
+        if v.get("mech"):     # the engine's plain result under the flavoured narration
+            self.wrap(v["mech"], self.f_tiny, DIM, box.x + 20, box.bottom - 46, box.w - 40, max_lines=2)
         # prompt bar
         p = v["prompt"]
         if v["thinking"]:
